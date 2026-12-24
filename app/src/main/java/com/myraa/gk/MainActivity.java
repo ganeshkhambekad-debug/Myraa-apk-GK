@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
         web.setWebViewClient(new WebViewClient());
+        web.addJavascriptInterface(new JarvisControlBridge(this, web), "JarvisControl");
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override

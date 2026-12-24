@@ -1,0 +1,227 @@
+package com.myraa.gk;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.content.Intent;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.util.DisplayMetrics;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+public class MyraaAccessibilityService extends AccessibilityService {
+
+    private static MyraaAccessibilityService inst;
+
+    public static MyraaAccessibilityService get() {
+        return inst;
+    }
+
+    @Override
+    protected void onServiceConnected() {
+        super.onServiceConnected();
+        inst = this;
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+    }
+
+    @Override
+    public void onInterrupt() {
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        inst = null;
+        return super.onUnbind(intent);
+    }
+
+    /* ---------- screen text ---------- */
+
+    public String dumpText() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return "";
+        StringBuilder sb = new StringBuilder();
+        walk(root, sb, 0);
+        return sb.toString().trim();
+    }
+
+    private void walk(AccessibilityNodeInfo n, StringBuilder sb, int depth) {
+        if (n == null || depth > 40) return;
+        CharSequence t = n.getText();
+        CharSequence d = n.getContentDescription();
+        if (t != null && t.length() > 0) {
+            sb.append(t).append('\n');
+        } else if (d != null && d.length() > 0) {
+            sb.append(d).append('\n');
+        }
+        int c = n.getChildCount();
+        for (int i = 0; i < c; i++) {
+            walk(n.getChild(i), sb, depth + 1);
+        }
+    }
+
+    public String currentApp() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || root.getPackageName() == null) return "";
+        return String.valueOf(root.getPackageName());
+    }
+
+    /* ---------- finding nodes ---------- */
+
+    public AccessibilityNodeInfo findText(String query) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || query == null || query.trim().length() == 0) return null;
+        return findIn(root, query.trim().toLowerCase(), 0);
+    }
+
+    private AccessibilityNodeInfo findIn(AccessibilityNodeInfo n, String q, int depth) {
+        if (n == null || depth > 40) return null;
+        CharSequence t = n.getText();
+        CharSequence d = n.getContentDescription();
+        String txt = t == null ? "" : String.valueOf(t).toLowerCase();
+        String desc = d == null ? "" : String.valueOf(d).toLowerCase();
+        if (txt.contains(q) || desc.contains(q)) return n;
+        int c = n.getChildCount();
+        for (int i = 0; i < c; i++) {
+            AccessibilityNodeInfo r = findIn(n.getChild(i), q, depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    /* ---------- gestures ---------- */
+
+    private boolean tapAt(float x, float y) {
+        Path p = new Path();
+        p.moveTo(x, y);
+        GestureDescription.Builder b = new GestureDescription.Builder();
+        b.addStroke(new GestureDescription.StrokeDescription(p, 0, 70));
+        return dispatchGesture(b.build(), null, null);
+    }
+
+    private boolean swipeAt(float x1, float y1, float x2, float y2, long ms) {
+        Path p = new Path();
+        p.moveTo(x1, y1);
+        p.lineTo(x2, y2);
+        GestureDescription.Builder b = new GestureDescription.Builder();
+        b.addStroke(new GestureDescription.StrokeDescription(p, 0, ms));
+        return dispatchGesture(b.build(), null, null);
+    }
+
+    public String tap(String text, float xp, float yp) {
+        if (text != null && text.trim().length() > 0) {
+            AccessibilityNodeInfo node = findText(text);
+            if (node != null) {
+                AccessibilityNodeInfo c = node;
+                while (c != null && !c.isClickable()) c = c.getParent();
+                boolean ok = false;
+                if (c != null) ok = c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                if (!ok) {
+                    Rect r = new Rect();
+                    node.getBoundsInScreen(r);
+                    if (r.width() > 0 && r.height() > 0) ok = tapAt(r.centerX(), r.centerY());
+                }
+                if (ok) return "Tapped \"" + text + "\"";
+                return "FAIL: could not tap \"" + text + "\"";
+            }
+            if (xp < 0 || yp < 0) return "FAIL: \"" + text + "\" is not on the screen";
+        }
+        if (xp >= 0 && yp >= 0) {
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            boolean ok = tapAt(dm.widthPixels * xp / 100f, dm.heightPixels * yp / 100f);
+            return ok ? ("Tapped at " + Math.round(xp) + "," + Math.round(yp)) : "FAIL: tap gesture was rejected";
+        }
+        return "FAIL: nothing to tap";
+    }
+
+    public String doubleTap(float xp, float yp) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float x = dm.widthPixels * xp / 100f, y = dm.heightPixels * yp / 100f;
+        Path p = new Path();
+        p.moveTo(x, y);
+        GestureDescription.Builder b = new GestureDescription.Builder();
+        b.addStroke(new GestureDescription.StrokeDescription(p, 0, 40));
+        b.addStroke(new GestureDescription.StrokeDescription(p, 120, 40));
+        return dispatchGesture(b.build(), null, null) ? "Double tapped" : "FAIL: gesture rejected";
+    }
+
+    public String longPress(float xp, float yp) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        return swipeAt(dm.widthPixels * xp / 100f, dm.heightPixels * yp / 100f,
+                dm.widthPixels * xp / 100f, dm.heightPixels * yp / 100f, 800)
+                ? "Long pressed" : "FAIL: gesture rejected";
+    }
+
+    public String drag(float x1, float y1, float x2, float y2) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        boolean ok = swipeAt(dm.widthPixels * x1 / 100f, dm.heightPixels * y1 / 100f,
+                dm.widthPixels * x2 / 100f, dm.heightPixels * y2 / 100f, 400);
+        return ok ? "Dragged" : "FAIL: gesture rejected";
+    }
+
+    public String swipe(String direction) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float w = dm.widthPixels, h = dm.heightPixels;
+        String d = direction == null ? "down" : direction.toLowerCase();
+        boolean ok;
+        if (d.contains("up") || d.contains("back")) ok = swipeAt(w * 0.5f, h * 0.70f, w * 0.5f, h * 0.30f, 250);
+        else ok = swipeAt(w * 0.5f, h * 0.30f, w * 0.5f, h * 0.70f, 250);
+        return ok ? ("Swiped " + d) : "FAIL: gesture rejected";
+    }
+
+    public String scrollNode(String direction) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        AccessibilityNodeInfo s = findScrollable(root, 0);
+        if (s == null) return swipe(direction);
+        boolean back = direction != null && (direction.toLowerCase().contains("up") || direction.toLowerCase().contains("back"));
+        boolean ok = s.performAction(back ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+        return ok ? "Scrolled" : "FAIL: could not scroll";
+    }
+
+    private AccessibilityNodeInfo findScrollable(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 40) return null;
+        if (n.isScrollable()) return n;
+        int c = n.getChildCount();
+        for (int i = 0; i < c; i++) {
+            AccessibilityNodeInfo r = findScrollable(n.getChild(i), depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    public String type(String text) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        AccessibilityNodeInfo f = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (f == null) return "FAIL: no text field is focused";
+        if (!f.isEditable()) {
+            AccessibilityNodeInfo p = f;
+            while (p != null && !p.isEditable()) p = p.getParent();
+            if (p != null) f = p;
+        }
+        android.os.Bundle b = new android.os.Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        boolean ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+        return ok ? "Typed" : "FAIL: could not type into the field";
+    }
+
+    public String key(String name) {
+        String k = name == null ? "" : name.toLowerCase();
+        if (k.contains("back")) return performGlobalAction(GLOBAL_ACTION_BACK) ? "Pressed back" : "FAIL";
+        if (k.contains("home")) return performGlobalAction(GLOBAL_ACTION_HOME) ? "Pressed home" : "FAIL";
+        if (k.contains("recent")) return performGlobalAction(GLOBAL_ACTION_RECENTS) ? "Pressed recents" : "FAIL";
+        if (k.contains("enter") || k.contains("search") || k.contains("go")) {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            AccessibilityNodeInfo f = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if (f != null) {
+                AccessibilityNodeInfo p = f;
+                while (p != null && !p.isClickable()) p = p.getParent();
+                if (p != null && p.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Pressed enter";
+            }
+            return "FAIL: could not press enter";
+        }
+        return "FAIL: unknown key " + name;
+    }
+}

@@ -664,6 +664,10 @@ section.pn:not([id])>header{display:none!important}
 
 /* ==== duo mode: canvas fits the screen width so both characters show fully ==== */
 body.duo .chrBox #chr{height:auto!important;width:112%!important;translate:-50% -50%!important}
+
+/* ==== message toast (chat log is hidden in this edition) ==== */
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);max-width:88vw;background:rgba(4,18,28,.95);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);color:#dff6fb;font-family:'Share Tech Mono',monospace;font-size:12px;line-height:1.45;padding:8px 12px;border-radius:10px;z-index:80;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+#toast.on{opacity:1}
 </style>
 </head>
 <body>
@@ -815,6 +819,7 @@ body.duo .chrBox #chr{height:auto!important;width:112%!important;translate:-50% 
 <!-- v3.0-ADD-END -->
 <input type="file" id="photoInput" accept="image/*" style="display:none" aria-label="Choose a photo">
 <input type="file" id="songInput" accept="audio/*" multiple style="display:none" aria-label="Choose a song file">
+<div id="toast" role="status" aria-live="polite"></div>
 </main>
 <script>
 window.ARAX_POWERS = window.ARAX_POWERS || [];
@@ -5062,7 +5067,9 @@ function say(txt){txt=cleanToolLeak(txt);q=q.then(async()=>{const d=line("","j")
    check - a repeat of the last system line is dropped until a user or
    Jarvis line (or a different system line) comes in between. */
 let lastSysTxt=null;
-function sysLine(txt){if(txt===lastSysTxt)return;lastSysTxt=txt;line(txt,"s")}
+let __toastT=null;
+function toast(t){const el=document.getElementById("toast");if(!el)return;el.textContent=String(t||"").slice(0,260);el.classList.add("on");clearTimeout(__toastT);__toastT=setTimeout(()=>el.classList.remove("on"),2800)}
+function sysLine(txt){if(txt===lastSysTxt)return;lastSysTxt=txt;line(txt,"s");try{toast(txt)}catch(e){}}
 
 /* ================= ADDITIONS: state, mood, memory ================= */
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
@@ -7013,7 +7020,11 @@ $("#connBtn").addEventListener("click",()=>{
  else if(state==="live"||state==="connecting"){sysLine("Disconnecting.");disconnect()}
  else{retriedPlain=false;connect()}
  refreshConnBtn();});
-$("#rx").addEventListener("click",()=>{sysLine("Press the CONNECT button to connect, "+U()+" - tapping the character does not connect.")});
+$("#rx").addEventListener("click",()=>{
+ if(state==="live"&&speakingNow()){stopSpeaking();sysLine("Stopped. I am listening.")}
+ else if(state==="live"||state==="connecting"){sysLine("Disconnecting.");disconnect()}
+ else{retriedPlain=false;connect()}
+ refreshConnBtn();});
 function rxPressEnd(){if(rxLongTimer){clearTimeout(rxLongTimer);rxLongTimer=null}}
 $("#rx").addEventListener("pointerup",rxPressEnd);
 $("#rx").addEventListener("pointerleave",rxPressEnd);
@@ -7078,15 +7089,15 @@ async function testScreenReading(){const out=$("#scrOut");if(!out)return;
   const t=r&&r.ok?String(r.message||""):"";
   out.textContent=t?("Screen par ye likha hai:\n"+t.slice(0,600)):"Screen ka text nahi mila - app kholo aur dobara TEST SCREEN dabao."}
  catch(e){out.textContent="Screen read nahi hui: "+((e&&e.message)||e)}}
-$("#scrBtn").addEventListener("click",()=>{if(window.JarvisControl&&JarvisControl.openControlSettings){try{JarvisControl.openControlSettings()}catch(e){}}
- else sysLine("Screen reading sirf installed Jarvis APK me chalti hai - browser me Accessibility nahi hoti.");});
+$("#scrBtn").addEventListener("click",()=>{
+ if(!openAccessibilitySettings())accessibilityHint("Screen reading needs the Accessibility service (Full Power). Phone Settings > Accessibility > Myraa > ON. If Myraa is not in that list, the new APK is needed.");});
 $("#scrTest").addEventListener("click",testScreenReading);
 function refreshFp(){const fp=fpState();
  const el=$("#fpState"),cure=$("#fpCure");
  if(el){el.textContent="Permission: "+(fp.granted?"granted":"not granted")+" · Service: "+(fp.bound?"bound":"NOT bound");
   cure.textContent=fp.bound?"Full Power is working - "+mNameT()+" can read and drive other apps' screens.":
    fp.granted?"Cure: the permission is granted but the service is not bound (common after a restart on Samsung). In Accessibility, turn Jarvis Full Power OFF and then ON again - the service will bind.":
-   "To allow it, press the OPEN ACCESSIBILITY SETTINGS button above."}
+   "To allow it, press the OPEN ACCESSIBILITY SETTINGS button above. Agar wo page na khule: Phone Settings > Accessibility > Downloaded apps / Installed apps > Myraa > ON (HTML ko Chrome me kholo to button seedha khul jata hai)."}
  refreshScreenRow()}
 function openSettings(){$("#setPanel").style.display="block";document.body.style.overflow="hidden";refreshKeyState();refreshFp();refreshOrbRow();refreshMic();fillBrainEditor();
  $("#voiceSel").value=VOICE;$("#waterSw").textContent=WATER_ON?"ON":"OFF";
@@ -7104,7 +7115,15 @@ $("#keySave").addEventListener("click",()=>{const v=$("#keyInput").value.trim();
 $("#keyTest").addEventListener("click",keyTest);
 $("#waterSw").addEventListener("click",()=>setWater(!WATER_ON));
 $("#voiceSel").addEventListener("change",e=>{VOICE=e.target.value;LS.set("jarvis_voice",VOICE);sysLine("Voice set to "+VOICE+" - it applies from the next Connect.")});
-$("#fpBtn").addEventListener("click",()=>{if(window.JarvisControl&&JarvisControl.openControlSettings){try{JarvisControl.openControlSettings()}catch(e){}}});
+function openAccessibilitySettings(){
+ if(window.JarvisControl&&JarvisControl.openControlSettings){try{JarvisControl.openControlSettings();return true}catch(e){}}
+ if(!/android/i.test(navigator.userAgent))return false;
+ var u="intent://#Intent;action=android.settings.ACCESSIBILITY_SETTINGS;end";
+ try{var a=document.createElement("a");a.href=u;a.style.cssText="position:fixed;left:-9999px;top:0";document.body.appendChild(a);a.click();setTimeout(function(){try{a.remove()}catch(e){}},800)}catch(e){}
+ return true}
+function accessibilityHint(msg){const c=$("#fpCure");if(c)c.textContent=msg;toast(msg)}
+$("#fpBtn").addEventListener("click",()=>{
+ if(!openAccessibilitySettings())accessibilityHint("Accessibility setting is not available in this app. Phone Settings > Accessibility > Myraa > ON. If Myraa is not in that list, the new APK is needed.");});
 /* v2.8: the Second Brain editor - one note per line; saving parses,
    trims and dedupes the lines, then stores them (locally + the
    native brain_notes.txt mirror) so the next session loads them. */

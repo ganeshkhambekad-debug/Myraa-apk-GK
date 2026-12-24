@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Myraa</string>
+    <string name="acc_desc">Myraa Full Power: reads the screen and works inside other apps when you turn it on.</string>
 </resources>
