@@ -220,7 +220,7 @@ public class MainActivity extends Activity {
     private boolean isNotifListenerOn() {
         try {
             String e = Settings.Secure.getString(getContentResolver(),
-                    Settings.Secure.ENABLED_NOTIFICATION_LISTENERS);
+                    "enabled_notification_listeners");
             return e != null && e.contains(getPackageName());
         } catch (Exception ex) { return false; }
     }
@@ -328,7 +328,7 @@ public class MainActivity extends Activity {
                         startActivityForResult(i, REQ_ROLE);
                     }
                 } else {
-                    startActivity(new Intent(Settings.ACTION_ASSISTANT_SETTINGS));
+                    startActivity(new Intent("android.settings.ASSISTANT_SETTINGS"));
                 }
             } else if ("overlay".equals(it.special)) {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
