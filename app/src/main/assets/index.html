@@ -668,6 +668,13 @@ body.duo .chrBox #chr{height:auto!important;width:112%!important;translate:-50% 
 /* ==== message toast (chat log is hidden in this edition) ==== */
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);max-width:88vw;background:rgba(4,18,28,.95);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);color:#dff6fb;font-family:'Share Tech Mono',monospace;font-size:12px;line-height:1.45;padding:8px 12px;border-radius:10px;z-index:80;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
 #toast.on{opacity:1}
+
+/* ==== RGB light behind the character ==== */
+#rgbLight{position:absolute;left:50%;top:50%;width:var(--rgbSize,80%);aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none;z-index:0;display:none;
+ background:conic-gradient(from 0deg,#ff0040,#ff8a00,#ffee00,#00ff66,#00d9ff,#4d5bff,#c400ff,#ff0040);
+ filter:blur(46px) saturate(1.4);opacity:.5;mix-blend-mode:screen;animation:rgbSpin 6s linear infinite}
+body.rgbOn #rgbLight{display:block}
+@keyframes rgbSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -680,6 +687,7 @@ body.duo .chrBox #chr{height:auto!important;width:112%!important;translate:-50% 
 </header>
 <section class="hello"><h1><span id="g1">Standing by</span><span id="g2" class="ac"></span></h1><p id="sub">Awaiting authorisation.</p></section>
 <section class="rx" id="rx" aria-label="Character">
+<div id="rgbLight" aria-hidden="true"></div>
 <svg viewBox="0 0 400 400" aria-hidden="true">
 <circle class="ln" cx="200" cy="200" r="198" stroke-width="1" opacity=".3"/>
 <g class="rv2"><circle class="ln" cx="200" cy="200" r="188" pathLength="360" stroke-dasharray="1 3" stroke-width="9" opacity=".55"/></g>
@@ -781,6 +789,22 @@ body.duo .chrBox #chr{height:auto!important;width:112%!important;translate:-50% 
 <div class="secBody">
 <div class="setRow"><input type="range" id="songVolRange" min="0" max="100" step="5" value="100" style="flex:1" aria-label="Song volume (inside Jarvis only)"><span id="songVolVal">100%</span></div>
 <div style="color:#8fb6bf;font-size:12px">This is only the song volume inside Jarvis - it does not change the phone system volume, and the characters' voices always stay at full volume. You can also say: "volume up", "volume down", "half volume", "30 percent volume". Speak while a song is playing and the song will dip by itself so Jarvis can hear you.</div>
+</div></details>
+<details class="setSec" id="secWake"><summary class="setLbl"><i class="dot" id="dotWake" data-s="ok"></i><span>WAKE WORD</span><span class="sv" id="svWake">ON</span></summary>
+<div class="secBody">
+<div class="setRow"><span>Wake word listening</span><button id="wakeSw" class="setBtn">ON</button></div>
+<div class="setRow"><input id="wakeWords" type="text" placeholder="Extra wake words, comma se alag (e.g. hello myraa)" autocomplete="off" aria-label="Extra wake words"><button id="wakeSave" class="setBtn alt">SAVE</button></div>
+<div style="color:#8fb6bf;font-size:12px">Default: "wake up jarvis", "hey jarvis", "myraa", "hey myraa". OFF karne par wake word sunna band ho jayega.</div>
+</div></details>
+<details class="setSec" id="secBgMic"><summary class="setLbl"><i class="dot" id="dotBgMic" data-s="ok"></i><span>BACKGROUND MIC</span><span class="sv" id="svBgMic">ON</span></summary>
+<div class="secBody">
+<div class="setRow"><span>App background me jane par bhi mic on rakho</span><button id="bgMicSw" class="setBtn">ON</button></div>
+<div style="color:#8fb6bf;font-size:12px">ON hone par app minimize karne par bhi mic chalu rehta hai (wake word aur session sunte rehte hain) aur screen wake lock liya jata hai.</div>
+</div></details>
+<details class="setSec" id="secRgb"><summary class="setLbl"><i class="dot" id="dotRgb" data-s="off"></i><span>RGB LIGHT</span><span class="sv" id="svRgb">OFF</span></summary>
+<div class="secBody">
+<div class="setRow"><span>RGB light character ke peeche</span><button id="rgbSw" class="setBtn">OFF</button></div>
+<div class="setRow"><span>Size</span><input type="range" id="rgbSize" min="30" max="200" step="5" value="80" style="flex:1" aria-label="RGB light size"><span id="rgbSizeVal">80%</span></div>
 </div></details>
 <details class="setSec"><summary class="setLbl"><span>SELF CHECK</span><span class="sv">TAP TO RUN</span></summary>
 <div class="secBody">
@@ -7880,7 +7904,7 @@ window.__songCmdText=function(b64,final){
  let text="";try{text=decodeURIComponent(escape(atob(b64)))}catch(e){return}
  const low=String(text||"").toLowerCase().trim();if(!low)return;
  /* WAKE WORD: "myraa", "hey myraa", "jarvis" -> Myraa (female character) jaag jati hai aur connect hoti hai */
- if(state==="idle"&&/(^|[^a-z])(wake\s*up(\s+(jarvis|myraa|myra|maira))?|hey\s+(jarvis|myraa|myra|maira)|jarvis|myraa|myra|maira|meera|mira|वेक\s*अप|हे\s*जार्विस|जार्विस|जर्विस|मायरा|मयरा)([^a-z]|$)/.test(low)){
+ if(state==="idle"&&(window.__wakeMatch?window.__wakeMatch(low):/(^|[^a-z])(wake\s*up(\s+(jarvis|myraa|myra|maira))?|hey\s+(jarvis|myraa|myra|maira)|jarvis|myraa|myra|maira|meera|mira|वेक\s*अप|हे\s*जार्विस|जार्विस|जर्विस|मायरा|मयरा)([^a-z]|$)/.test(low))){
   const wnow=Date.now();
   if(wnow-(window.__wakeLastAt||0)>2500){window.__wakeLastAt=wnow;
    if(final)line(text,"u");
@@ -8379,6 +8403,70 @@ requestAnimationFrame(frame);
  }
  document.body.appendChild(ov);
  render();
+})();
+</script>
+
+<script>
+/* ==== wake word / background mic / rgb light settings ==== */
+(function(){
+ var LSg=function(k,d){try{var v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}};
+ var LSs=function(k,v){try{localStorage.setItem(k,v)}catch(e){}};
+ var q=function(s){return document.querySelector(s)};
+
+ /* ---- wake word ---- */
+ window.__wakeOn=function(){return LSg("jarvis_wake","1")!=="0"};
+ window.__wakeExtra=function(){return String(LSg("jarvis_wake_words","")||"").toLowerCase().split(",").map(function(x){return x.trim()}).filter(Boolean)};
+ window.__wakeMatch=function(low){
+  if(!window.__wakeOn())return false;
+  if(/(^|[^a-z])(wake\s*up(\s+(jarvis|myraa|myra|maira))?|hey\s+(jarvis|myraa|myra|maira)|jarvis|myraa|myra|maira|meera|mira|वेक\s*अप|हे\s*जार्विस|जार्विस|जर्विस|मायरा|मयरा)([^a-z]|$)/.test(low))return true;
+  var w=window.__wakeExtra();
+  for(var i=0;i<w.length;i++){if(w[i]&&low.indexOf(w[i])>=0)return true}
+  return false};
+
+ /* ---- background mic ---- */
+ var bgOn=function(){return LSg("jarvis_bgmic","1")!=="0"};
+ var wl=null;
+ function wlGet(){try{if(navigator.wakeLock&&navigator.wakeLock.request){navigator.wakeLock.request("screen").then(function(l){wl=l;l.addEventListener("release",function(){wl=null})}).catch(function(){})}}catch(e){}}
+ function wlDrop(){try{if(wl){wl.release();wl=null}}catch(e){}}
+ document.addEventListener("visibilitychange",function(){
+  if(document.hidden){
+   if(!bgOn())return;
+   try{if(typeof micCtx!=="undefined"&&micCtx&&micCtx.state==="suspended")micCtx.resume()}catch(e){}
+   try{if(typeof micStream!=="undefined"&&micStream){micStream.getAudioTracks().forEach(function(t){try{t.enabled=true}catch(e){}})}}catch(e){}
+   wlGet();
+  } else { wlDrop(); }
+ });
+
+ /* ---- rgb light ---- */
+ var rgbOn=function(){return LSg("jarvis_rgb","0")==="1"};
+ var rgbSize=function(){var n=parseInt(LSg("jarvis_rgb_size","80"),10);if(isNaN(n))n=80;return Math.max(30,Math.min(200,n))};
+ function applyRgb(){
+  document.body.classList.toggle("rgbOn",rgbOn());
+  var el=q("#rgbLight");if(el)el.style.setProperty("--rgbSize",rgbSize()+"%");
+  var sw=q("#rgbSw");if(sw)sw.textContent=rgbOn()?"ON":"OFF";
+  var sv=q("#svRgb");if(sv)sv.textContent=rgbOn()?"ON":"OFF";
+  var dot=q("#dotRgb");if(dot)dot.dataset.s=rgbOn()?"ok":"off";
+  var r=q("#rgbSize");if(r)r.value=rgbSize();
+  var v=q("#rgbSizeVal");if(v)v.textContent=rgbSize()+"%";
+ }
+
+ /* ---- wire the controls ---- */
+ function refresh(){
+  var sw=q("#wakeSw");if(sw)sw.textContent=window.__wakeOn()?"ON":"OFF";
+  var sv=q("#svWake");if(sv)sv.textContent=window.__wakeOn()?"ON":"OFF";
+  var dw=q("#dotWake");if(dw)dw.dataset.s=window.__wakeOn()?"ok":"off";
+  var ww=q("#wakeWords");if(ww)ww.value=LSg("jarvis_wake_words","");
+  var b=q("#bgMicSw");if(b)b.textContent=bgOn()?"ON":"OFF";
+  var bs=q("#svBgMic");if(bs)bs.textContent=bgOn()?"ON":"OFF";
+  var bd=q("#dotBgMic");if(bd)bd.dataset.s=bgOn()?"ok":"off";
+  applyRgb();
+ }
+ var a=q("#wakeSw");if(a)a.addEventListener("click",function(){LSs("jarvis_wake",window.__wakeOn()?"0":"1");refresh();if(window.__toast)__toast("Wake word "+(window.__wakeOn()?"ON":"OFF"))});
+ var b=q("#wakeSave");if(b)b.addEventListener("click",function(){var v=q("#wakeWords");LSs("jarvis_wake_words",v?v.value:"");refresh();if(window.__toast)__toast("Wake words saved.")});
+ var c=q("#bgMicSw");if(c)c.addEventListener("click",function(){LSs("jarvis_bgmic",bgOn()?"0":"1");refresh();if(window.__toast)__toast("Background mic "+(bgOn()?"ON":"OFF"))});
+ var e=q("#rgbSw");if(e)e.addEventListener("click",function(){LSs("jarvis_rgb",rgbOn()?"0":"1");refresh();if(window.__toast)__toast("RGB light "+(rgbOn()?"ON":"OFF"))});
+ var f=q("#rgbSize");if(f)f.addEventListener("input",function(){LSs("jarvis_rgb_size",String(parseInt(f.value,10)||80));applyRgb()});
+ refresh();
 })();
 </script>
 </body>
