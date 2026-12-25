@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new JarvisDeviceBridge(this, web), "JarvisDevice");
         web.addJavascriptInterface(new JarvisOrbBridge(this), "JarvisOrb");
         web.addJavascriptInterface(new JarvisSongCmdBridge(this, web), "JarvisSongCmd");
+        web.addJavascriptInterface(new JarvisSessionBridge(this), "JarvisSession");
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -368,12 +369,41 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         refreshPermScreen();
+        boolean deniedForever = false;
+        if (code == REQ_PERMS && perms != null) {
+            for (int i = 0; i < perms.length; i++) {
+                if (i < res.length && res[i] != PackageManager.PERMISSION_GRANTED) {
+                    if (Build.VERSION.SDK_INT >= 23
+                            && !shouldShowRequestPermissionRationale(perms[i])) {
+                        deniedForever = true;
+                    }
+                }
+            }
+        }
+        if (deniedForever) {
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) { }
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refreshPermScreen();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startFg();
+        }
+    }
+
+    public void startFg() {
+        try {
+            Intent i = new Intent(this, MyraaForegroundService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+        } catch (Exception e) { }
     }
 
     /* ================= call announce ================= */

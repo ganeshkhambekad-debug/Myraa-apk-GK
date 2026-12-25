@@ -47,14 +47,33 @@ public class MyraaAccessibilityService extends AccessibilityService {
         return sb.toString().trim();
     }
 
+    private boolean clickableUp(AccessibilityNodeInfo n) {
+        if (n == null) return false;
+        if (n.isClickable()) return true;
+        AccessibilityNodeInfo p = n.getParent();
+        int up = 0;
+        while (p != null && up < 4) {
+            if (p.isClickable()) return true;
+            p = p.getParent();
+            up++;
+        }
+        return false;
+    }
+
     private void walk(AccessibilityNodeInfo n, StringBuilder sb, int depth) {
         if (n == null || depth > 40) return;
         CharSequence t = n.getText();
         CharSequence d = n.getContentDescription();
-        if (t != null && t.length() > 0) {
-            sb.append(t).append('\n');
-        } else if (d != null && d.length() > 0) {
-            sb.append(d).append('\n');
+        String txt = null;
+        if (t != null && t.length() > 0) txt = String.valueOf(t);
+        else if (d != null && d.length() > 0) txt = String.valueOf(d);
+        if (txt != null) {
+            txt = txt.replace("\n", " ").trim();
+            if (txt.length() > 0) {
+                sb.append(txt);
+                if (clickableUp(n)) sb.append(" [tap]");
+                sb.append('\n');
+            }
         }
         int c = n.getChildCount();
         for (int i = 0; i < c; i++) {
@@ -192,9 +211,25 @@ public class MyraaAccessibilityService extends AccessibilityService {
         return null;
     }
 
+    private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 40) return null;
+        if (n.isEditable()) return n;
+        int c = n.getChildCount();
+        for (int i = 0; i < c; i++) {
+            AccessibilityNodeInfo r = findEditable(n.getChild(i), depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
     public String type(String text) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        AccessibilityNodeInfo f = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (root == null) return "FAIL: no screen is open";
+        AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (f == null || !f.isEditable()) {
+            AccessibilityNodeInfo e = findEditable(root, 0);
+            if (e != null) f = e;
+        }
         if (f == null) return "FAIL: no text field is focused";
         if (!f.isEditable()) {
             AccessibilityNodeInfo p = f;

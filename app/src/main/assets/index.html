@@ -6893,6 +6893,7 @@ function micAttemptFailed(idx,err){releaseWebMic(); /* Lyra's release-and-wait: 
  startNativeMic()}
 window.__retryMic=function(){if(state==="live"&&!micActive&&!nativeMic){micActive=true;tryMicAttempt(0)}};
 function wireMic(stream){micStream=stream;const AC=window.AudioContext||window.webkitAudioContext;
+ try{stream.getTracks().forEach(function(t){t.addEventListener("ended",function(){ if(state==="live"&&micActive){setTimeout(function(){try{releaseWebMic();micActive=true;tryMicAttempt(0)}catch(e){}},400)} });t.addEventListener("mute",function(){ if(state==="live"&&micActive){setTimeout(function(){try{releaseWebMic();micActive=true;tryMicAttempt(0)}catch(e){}},600)} })})}catch(e){}
  /* v1.4 (Lyra parity): capture at 16 kHz natively, like Lyra, instead of
     the device default (usually 48 kHz) plus a JS downsample. If the
     WebView refuses the rate, micCtx.sampleRate reports the real one and
@@ -7192,6 +7193,7 @@ document.addEventListener("visibilitychange",()=>{
   if(state==="live"){try{if(micCtx&&micCtx.state==="suspended")micCtx.resume()}catch(e){}}
   return}
  if(state==="live"&&!micActive&&window.__retryMic)window.__retryMic();
+ if(state==="live"){try{if(micCtx&&micCtx.state==="suspended")micCtx.resume()}catch(e){}}
  refreshMic();if($("#setPanel").style.display!=="none"){refreshFp();refreshOrbRow()}});
 
 /* ================================================================
