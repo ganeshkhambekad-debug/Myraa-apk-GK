@@ -809,7 +809,7 @@ body.rgbOn #rgbLight{display:block}
 </div></details>
 <details class="setSec"><summary class="setLbl"><span>SELF CHECK</span><span class="sv">TAP TO RUN</span></summary>
 <div class="secBody">
-<div class="setRow"><button id="selfBtn" class="setBtn alt">RUN SELF CHECK</button><button id="obReplay" class="setBtn alt">REPLAY ONBOARDING</button></div>
+<div class="setRow"><button id="selfBtn" class="setBtn alt">RUN SELF CHECK</button></div>
 <div id="selfOut" role="status"></div>
 <div style="color:#8fb6bf;font-size:12px">Wake word: ON - say "wake up jarvis", "hey jarvis", "myraa" or "hey myraa" and Myraa connects by herself (when the session is off). The CONNECT button (above the terminal) also connects - tapping the character does not connect.</div>
 </div></details>
@@ -8331,8 +8331,7 @@ requestAnimationFrame(frame);
   if(typeof sysLine==="function")sysLine("Names saved - "+MNAME()+" and "+FNAME()+", "+U()+".");
  });
  fillNames();
- if(LS.get("jarvis_onboard_done","")!=="1")return; /* new 5-step onboarding handles first launch */
- const alreadySet=LS.get("viewer_setup_done","")==="1"||!!(LS.get("viewer_name","")||"").trim();
+ const alreadySet=true; /* first launch: character seedha dikhe, koi setup dialog nahi */
  if(alreadySet){if(LS.get("viewer_setup_done","")!=="1")LS.set("viewer_setup_done","1");return;}
  const nameOnly=false;
  const ov=document.createElement("div"); ov.id="viewerSetup";
@@ -8472,204 +8471,6 @@ requestAnimationFrame(frame);
  var e=q("#rgbSw");if(e)e.addEventListener("click",function(){LSs("jarvis_rgb",rgbOn()?"0":"1");refresh();if(window.__toast)__toast("RGB light "+(rgbOn()?"ON":"OFF"))});
  var f=q("#rgbSize");if(f)f.addEventListener("input",function(){LSs("jarvis_rgb_size",String(parseInt(f.value,10)||80));applyRgb()});
  refresh();
-})();
-</script>
-<script>
-/* ===== MYRAA 5-step first-launch onboarding ===== */
-(function(){
- var KEY="jarvis_onboard_done";
- function LG(k,d){try{var v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}
- function LS(k,v){try{localStorage.setItem(k,v)}catch(e){}}
- function hasKey(){try{return !!(typeof getKey==="function"&&getKey())}catch(e){return false}}
- function obSpeak(t){
-  try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new SpeechSynthesisUtterance(t);u.lang="hi-IN";speechSynthesis.cancel();speechSynthesis.speak(u);return}}catch(e){}
-  try{if(typeof speakLine==="function"&&hasKey())speakLine(t,"nova",false)}catch(e){}
- }
- var css=''+
- '#obW{position:fixed;inset:0;z-index:10000;display:none;overflow:hidden;background:radial-gradient(ellipse at 50% 36%,#041824,#01050a 70%);color:#dff6fb;font-family:"Rajdhani","Segoe UI",sans-serif}'+
- '#obW.on{display:block}'+
- '#obCv{position:absolute;inset:0;width:100%;height:100%;z-index:0}'+
- '#obHdr{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;font-family:"Share Tech Mono",monospace;font-size:11px;letter-spacing:.14em;color:#8fb6bf}'+
- '#obHdr b{color:#3de0f5;font-size:15px;letter-spacing:.22em}'+
- '#obSkip{background:transparent;border:1px solid rgba(61,224,245,.45);color:#8fb6bf;padding:7px 12px;border-radius:8px;font:inherit;font-family:"Share Tech Mono",monospace;letter-spacing:.14em}'+
- '#obOrb{position:absolute;left:50%;top:31%;width:32vmin;height:32vmin;translate:-50% -50%;border-radius:50%;z-index:2;background:radial-gradient(circle at 40% 35%,#c9f8ff,#3de0f5 32%,#0c4a66 68%,#03131c);box-shadow:0 0 50px #3de0f5,0 0 130px rgba(61,224,245,.45);animation:obBreath 3s ease-in-out infinite;transition:box-shadow .8s}'+
- '@keyframes obBreath{50%{transform:scale(1.08)}}'+
- '@keyframes obWake{0%{transform:scale(.1);opacity:0}60%{opacity:1}100%{transform:scale(1);opacity:1}}'+
- '#obW[data-step="1"] #obOrb{animation:obWake 2.2s ease-out forwards}'+
- '#obW[data-step="4"] #obOrb{animation:obBreath 1.1s ease-in-out infinite}'+
- '#obW[data-step="5"] #obOrb{box-shadow:0 0 70px #3de0f5,0 0 170px rgba(61,224,245,.6)}'+
- '#obOrbit{position:absolute;left:50%;top:31%;width:0;height:0;z-index:3;display:none}'+
- '#obW[data-step="2"] #obOrbit{display:block}'+
- '#obRing{position:absolute;left:-24vmin;top:-24vmin;width:48vmin;height:48vmin;border-radius:50%;border:1px dashed rgba(61,224,245,.45);animation:obSpin 18s linear infinite}'+
- '@keyframes obSpin{to{transform:rotate(360deg)}}'+
- '.obChip{position:absolute;left:50%;top:50%;white-space:nowrap;font-family:"Share Tech Mono",monospace;font-size:10.5px;letter-spacing:.12em;color:#3de0f5;background:rgba(4,18,28,.92);border:1px solid rgba(61,224,245,.5);border-radius:999px;padding:6px 12px;transform:var(--t);animation:obChip 2.4s ease-in-out infinite}'+
- '@keyframes obChip{0%,100%{opacity:1;transform:var(--t) scale(1)}50%{opacity:.55;transform:var(--t) scale(.94)}}'+
- '#obScan{position:absolute;left:50%;top:31%;width:60vmin;height:60vmin;translate:-50% -50%;border-radius:50%;border:1px solid rgba(61,224,245,.5);display:none;z-index:3;animation:obScan 1.8s ease-out infinite}'+
- '@keyframes obScan{0%{transform:scale(.5);opacity:.9}100%{transform:scale(1.25);opacity:0}}'+
- '#obW[data-step="4"] #obScan{display:block}'+
- '#obCard{position:absolute;left:0;right:0;bottom:110px;z-index:4;padding:0 20px;text-align:center}'+
- '#obStep{font-family:"Share Tech Mono",monospace;font-size:11px;letter-spacing:.22em;color:#5f8b96}'+
- '#obText{font-size:clamp(16px,4.6vw,22px);line-height:1.5;margin-top:8px;text-shadow:0 0 14px rgba(61,224,245,.35)}'+
- '#obForm{margin-top:14px;display:flex;flex-direction:column;gap:10px;align-items:center}'+
- '.obInp{width:100%;max-width:340px;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid rgba(61,224,245,.45);background:#04121c;color:#dff6fb;font:14px "Share Tech Mono",monospace}'+
- '.obBtn{padding:12px 22px;border:0;border-radius:12px;background:#3de0f5;color:#03202b;font-weight:700;letter-spacing:2px;font-family:inherit;font-size:14px}'+
- '.obBtn.alt{background:transparent;border:1px solid rgba(61,224,245,.5);color:#dff6fb;font-weight:400}'+
- '.obRow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:340px;background:rgba(6,20,30,.85);border:1px solid rgba(61,224,245,.25);border-radius:10px;padding:8px 12px;font-size:13px;text-align:left}'+
- '.obRow button{padding:7px 12px;border-radius:8px;border:1px solid rgba(61,224,245,.5);background:transparent;color:#3de0f5;font-family:"Share Tech Mono",monospace;font-size:11px;letter-spacing:.1em}'+
- '#obCtl{position:absolute;left:0;right:0;bottom:22px;z-index:5;display:flex;justify-content:center;gap:10px}'+
- '#obCtl button{padding:10px 18px;border-radius:10px;border:1px solid rgba(61,224,245,.45);background:transparent;color:#dff6fb;font-family:"Share Tech Mono",monospace;font-size:12px;letter-spacing:.14em}'+
- '#obCtl #obNext{background:#3de0f5;color:#03202b;border-color:#3de0f5;font-weight:700}'+
- '#obDots{position:absolute;left:0;right:0;bottom:74px;z-index:5;display:flex;justify-content:center;gap:8px}'+
- '.obDot{width:8px;height:8px;border-radius:50%;background:rgba(61,224,245,.25)}'+
- '.obDot.on{background:#3de0f5;box-shadow:0 0 10px #3de0f5}';
- var st=document.createElement("style"); st.id="obCss"; st.textContent=css; document.head.appendChild(st);
-
- var W=document.createElement("div"); W.id="obW";
- W.innerHTML='<canvas id="obCv"></canvas>'+
-  '<div id="obHdr"><b>MYRAA</b><span>CREATOR : GANESH</span><button id="obSkip">SKIP</button></div>'+
-  '<div id="obOrb"></div>'+
-  '<div id="obOrbit"><div id="obRing"></div>'+
-   '<span class="obChip" style="--t:translate(-50%,-50%) translateY(-24vmin)">CALL</span>'+
-   '<span class="obChip" style="--t:translate(-50%,-50%) translateX(24vmin)">ALARM</span>'+
-   '<span class="obChip" style="--t:translate(-50%,-50%) translateY(24vmin)">GAANE</span>'+
-   '<span class="obChip" style="--t:translate(-50%,-50%) translateX(-24vmin)">YAAD DILANA</span>'+
-  '</div>'+
-  '<div id="obScan"></div>'+
-  '<div id="obCard"><div id="obStep">STEP 1 / 5</div><div id="obText"></div><div id="obForm"></div></div>'+
-  '<div id="obDots"></div>'+
-  '<div id="obCtl"><button id="obBack">BACK</button><button id="obNext">NEXT</button></div>';
- document.body.appendChild(W);
-
- var cv=document.getElementById("obCv"), cx=cv.getContext("2d"), raf=0, dots=[], step=1, sub=0, autoT=null;
- function sizeCv(){ cv.width=Math.round(innerWidth*(devicePixelRatio||1)); cv.height=Math.round(innerHeight*(devicePixelRatio||1)); }
- sizeCv(); addEventListener("resize",sizeCv);
- for(var i=0;i<70;i++)dots.push({x:Math.random(),y:Math.random(),r:Math.random()*1.6+.4,s:Math.random()*.00035+.00008});
- function draw(){
-  raf=requestAnimationFrame(draw);
-  if(!W.classList.contains("on"))return;
-  var w=cv.width,h=cv.height;
-  cx.clearRect(0,0,w,h);
-  for(var i=0;i<dots.length;i++){var p=dots[i];p.y-=p.s;if(p.y<0)p.y=1;
-   cx.beginPath();cx.arc(p.x*w,p.y*h,p.r*(devicePixelRatio||1),0,6.2832);
-   cx.fillStyle="rgba(61,224,245,"+(0.25+p.r*0.25)+")";cx.fill();}
- }
- draw();
-
- var TXT={
-  1:"मैं जाग रही हूं।",
-  2:"तुम जो कहोगे मैं याद रखूंगी। कॉल, अलार्म, गाने, याद दिलाना सब मैं संभाल लूंगी। बस एक कदम बाकी है। तुम्हारी एआई, तुम्हारी आवाज़। चलो शुरू करते हैं।",
-  2.5:"अब मेरा दिमाग जोड़ते हैं। गूगल जेमिनी, उसकी एक मुफ्त चाबी चाहिए।",
-  3:"अब मुझे तुम्हारी आवाज सुननी है और तुम्हारा फोन संभालना है बस यह परमिशंस दे दो। और हाँ यह सब मैं सिर्फ तुम्हारी मदद के लिए मांग रही हूं, तुम्हारे कॉल, मैसेज, अलार्म और गाने संभालने के लिए।",
-  4:"मैं खुद काम कर पाऊंगी। accessibility से मैं तुम्हारे... <i>Wait till I get my hands on you.</i>",
-  5:"जी हां बॉस मैं तैयार हूं बस बोलो।"
- };
-
- function permRows(){
-  var rows=[
-   ["MICROPHONE","mic"],["CALLS + CONTACTS","call"],["SMS","sms"],["CAMERA","camera"],
-   ["LOCATION","location"],["GALLERY + FILES","files"],["NOTIFICATIONS","notifications"],["BLUETOOTH","bluetooth"]
-  ];
-  var h="";
-  for(var i=0;i<rows.length;i++){h+='<div class="obRow"><span>'+rows[i][0]+'</span><button data-perm="'+rows[i][1]+'">ALLOW</button></div>';}
-  h+='<button class="obBtn alt" id="obAccBtn">ACCESSIBILITY ON KARO</button>';
-  return h;
- }
-
- function wireForm(){
-  var f=document.getElementById("obForm");
-  if(step===2&&sub===1){
-   var k=document.getElementById("obKey");
-   if(k)k.value="";
-   var b=document.getElementById("obKeySave");
-   if(b)b.addEventListener("click",function(){
-     var v=(document.getElementById("obKey").value||"").trim();
-     if(v){ try{ if(typeof saveKey==="function")saveKey(v); else LS("jarvis_key",v);}catch(e){} }
-     sub=0; step=3; render();
-   });
-  }
-  if(step===3){
-   var bs=f.querySelectorAll("[data-perm]");
-   for(var i=0;i<bs.length;i++)bs[i].addEventListener("click",function(ev){
-     var k=ev.currentTarget.getAttribute("data-perm");
-     try{
-       if(k==="mic"&&window.JarvisSettings&&JarvisSettings.requestMic)JarvisSettings.requestMic();
-       else if(k==="call"&&window.JarvisCall&&JarvisCall.request)JarvisCall.request();
-       else if(k==="camera"&&window.JarvisSettings&&JarvisSettings.request)JarvisSettings.request("camera");
-       else if(k==="location"&&window.JarvisSettings&&JarvisSettings.request)JarvisSettings.request("location");
-       else if(k==="sms"&&window.JarvisSettings&&JarvisSettings.request)JarvisSettings.request("sms");
-       else if(k==="files"&&window.JarvisSettings&&JarvisSettings.request)JarvisSettings.request("files");
-       else if(k==="notifications"&&window.JarvisSettings&&JarvisSettings.request)JarvisSettings.request("notifications");
-       else if(k==="bluetooth"&&window.JarvisSettings&&JarvisSettings.request)JarvisSettings.request("bluetooth");
-       else if(window.__toast)__toast("Ye permission app settings me allow karo.");
-     }catch(e){}
-   });
-   var ab=document.getElementById("obAccBtn");
-   if(ab)ab.addEventListener("click",function(){
-     try{ if(window.JarvisControl&&JarvisControl.openControlSettings)JarvisControl.openControlSettings();
-          else if(typeof openAccessibilitySettings==="function")openAccessibilitySettings(); }catch(e){}
-   });
-  }
-  if(step===4){
-   var a4=document.getElementById("obAccBtn2");
-   if(a4)a4.addEventListener("click",function(){
-     try{ if(window.JarvisControl&&JarvisControl.openControlSettings)JarvisControl.openControlSettings();
-          else if(typeof openAccessibilitySettings==="function")openAccessibilitySettings(); }catch(e){}
-   });
-  }
- }
-
- function render(){
-  W.setAttribute("data-step",String(step));
-  var key=(step===2&&sub===1)?"2.5":String(step);
-  document.getElementById("obText").innerHTML=TXT[key]||"";
-  document.getElementById("obStep").textContent="STEP "+step+" / 5";
-  var f=document.getElementById("obForm");
-  f.innerHTML="";
-  if(step===2&&sub===1){
-   f.innerHTML='<input id="obKey" class="obInp" type="password" placeholder="Paste your Gemini API key" autocomplete="off">'+
-    '<button id="obKeySave" class="obBtn">SAVE &amp; CONTINUE</button>'+
-    '<div style="font-size:12px;color:#8fb6bf">Free key: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#3de0f5">aistudio.google.com/apikey</a></div>';
-  } else if(step===3){
-   f.innerHTML=permRows();
-  } else if(step===4){
-   f.innerHTML='<button id="obAccBtn2" class="obBtn alt">ACCESSIBILITY ON KARO</button>';
-  }
-  document.getElementById("obBack").style.visibility=(step>1)?"visible":"hidden";
-  document.getElementById("obNext").textContent=(step===5)?"START":"NEXT";
-  var dd=document.getElementById("obDots"); dd.innerHTML="";
-  for(var i=1;i<=5;i++){var s=document.createElement("span");s.className="obDot"+(i===step?" on":"");dd.appendChild(s);}
-  wireForm();
-  if(autoT){clearTimeout(autoT);autoT=null}
-  if(step===1)autoT=setTimeout(function(){step=2;sub=0;render()},2600);
-  if(step===2&&sub===0)autoT=setTimeout(function(){sub=1;render()},4200);
-  obSpeak(TXT[key].replace(/<[^>]+>/g,""));
- }
-
- function finish(){
-  LS(KEY,"1"); LS("viewer_setup_done","1");
-  W.classList.remove("on");
-  try{if(typeof sysLine==="function")sysLine("Myraa taiyaar hai, "+ (typeof U==="function"?U():"Boss") +" - bolo.");}catch(e){}
- }
-
- function next(){
-  if(step===2&&sub===0){sub=1;render();return}
-  if(step===5){finish();return}
-  step++; if(step===2)sub=0; render();
- }
- function back(){ if(step===2&&sub===1){sub=0;render();return} if(step>1){step--;if(step===2)sub=0;render();} }
-
- document.getElementById("obNext").addEventListener("click",next);
- document.getElementById("obBack").addEventListener("click",back);
- document.getElementById("obSkip").addEventListener("click",finish);
-
- window.__startOnboard=function(){step=1;sub=0;W.classList.add("on");render();};
- window.__replayOnboard=function(){try{localStorage.removeItem(KEY)}catch(e){}window.__startOnboard();};
- window.__obState=function(){return {step:step,sub:sub,on:W.classList.contains("on")}};
-
- var rp=document.getElementById("obReplay");
- if(rp)rp.addEventListener("click",function(){try{localStorage.removeItem(KEY)}catch(e){};try{document.getElementById("setPanel").style.display="none";document.body.style.overflow="";}catch(e){};window.__startOnboard();});
-
- if(LG(KEY,"")!=="1")window.__startOnboard();
 })();
 </script>
 </body>
