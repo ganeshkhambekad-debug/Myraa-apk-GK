@@ -41,6 +41,8 @@ public class MainActivity extends Activity {
     static final int REQ_CALL = 12;
     private static final int REQ_PERMS = 20;
     private static final int REQ_ROLE = 21;
+    private static final int REQ_FILE = 22;
+    private android.webkit.ValueCallback<Uri[]> fileCallback = null;
 
     private WebView web;
     private ScrollView permScreen;
@@ -82,6 +84,12 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         web.addJavascriptInterface(new JarvisControlBridge(this, web), "JarvisControl");
         web.addJavascriptInterface(new JarvisCallBridge(this), "JarvisCall");
+        web.addJavascriptInterface(new JarvisSettingsBridge(this), "JarvisSettings");
+        web.addJavascriptInterface(new JarvisNetBridge(web), "JarvisNet");
+        web.addJavascriptInterface(new JarvisAppsBridge(this, web), "JarvisApps");
+        web.addJavascriptInterface(new JarvisDeviceBridge(this, web), "JarvisDevice");
+        web.addJavascriptInterface(new JarvisOrbBridge(this), "JarvisOrb");
+        web.addJavascriptInterface(new JarvisSongCmdBridge(this, web), "JarvisSongCmd");
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -97,6 +105,22 @@ public class MainActivity extends Activity {
                         request.grant(request.getResources());
                     }
                 });
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView wv,
+                                             android.webkit.ValueCallback<Uri[]> cb,
+                                             FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = cb;
+                try {
+                    Intent i = params.createIntent();
+                    startActivityForResult(i, REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
             }
         });
 
@@ -408,6 +432,27 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
         }
         return "";
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILE && fileCallback != null) {
+            Uri[] res = null;
+            try {
+                if (resultCode == RESULT_OK && data != null) {
+                    if (data.getClipData() != null) {
+                        int n = data.getClipData().getItemCount();
+                        res = new Uri[n];
+                        for (int i = 0; i < n; i++) res[i] = data.getClipData().getItemAt(i).getUri();
+                    } else if (data.getData() != null) {
+                        res = new Uri[]{data.getData()};
+                    }
+                }
+            } catch (Exception e) { }
+            try { fileCallback.onReceiveValue(res); } catch (Exception e) { }
+            fileCallback = null;
+        }
     }
 
     @Override
