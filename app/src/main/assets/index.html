@@ -7123,7 +7123,7 @@ function refreshFp(){const fp=fpState();
    fp.granted?"Cure: the permission is granted but the service is not bound (common after a restart on Samsung). In Accessibility, turn Jarvis Full Power OFF and then ON again - the service will bind.":
    "To allow it, press the OPEN ACCESSIBILITY SETTINGS button above. Agar wo page na khule: Phone Settings > Accessibility > Downloaded apps / Installed apps > Myraa > ON (HTML ko Chrome me kholo to button seedha khul jata hai)."}
  refreshScreenRow()}
-function openSettings(){$("#setPanel").style.display="block";document.body.style.overflow="hidden";refreshKeyState();refreshFp();refreshOrbRow();refreshMic();fillBrainEditor();
+function openSettings(){$("#setPanel").style.display="block";document.body.style.overflow="hidden";refreshKeyState();refreshFp();refreshOrbRow();refreshMic();refreshCallState();fillBrainEditor();
  $("#voiceSel").value=VOICE;$("#waterSw").textContent=WATER_ON?"ON":"OFF";
  $("#setPanel").scrollTop=0;setOpen=true;lastFocus=document.activeElement;refreshSecVals();$("#secKey").open=!getKey();try{$("#setClose").focus({preventScroll:true})}catch(e){}}
 function closeSettings(){$("#setPanel").style.display="none";document.body.style.overflow="";setOpen=false;try{(lastFocus&&lastFocus.focus?lastFocus:$("#gearBtn")).focus({preventScroll:true})}catch(e){}}
@@ -8148,9 +8148,10 @@ function refreshCallState(){
   if(sv)sv.textContent="OFF";if(dot)dot.dataset.s="bad"}
 }
 $("#callPermBtn").addEventListener("click",()=>{
- if(window.JarvisCall){try{JarvisCall.request()}catch(e){}}
+ if(!window.JarvisCall){sysLine("Call announce is not available in this app - it needs the Myraa APK (phone permissions).");return}
+ try{JarvisCall.request()}catch(e){}
  sysLine("Call permissions requested - tap Allow, then the status in Settings will show ON.");
- setTimeout(refreshCallState,2500);
+ setTimeout(refreshCallState,2500);setTimeout(refreshCallState,6000);
 });
 refreshCallState();
 window.__jarvisCall=function(b64){
