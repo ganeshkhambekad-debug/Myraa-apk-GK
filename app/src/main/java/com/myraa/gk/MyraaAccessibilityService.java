@@ -2,9 +2,12 @@ package com.myraa.gk;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.app.KeyguardManager;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.os.Build;
 import android.util.DisplayMetrics;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -258,5 +261,87 @@ public class MyraaAccessibilityService extends AccessibilityService {
             return "FAIL: could not press enter";
         }
         return "FAIL: unknown key " + name;
+    }
+
+    /* ---------- screenshot (Android 11+) ---------- */
+
+    public interface ShotCb {
+        void onShot(Bitmap b);
+    }
+
+    public void takeShot(final ShotCb cb) {
+        if (Build.VERSION.SDK_INT < 30) {
+            cb.onShot(null);
+            return;
+        }
+        try {
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, getMainExecutor(),
+                    new TakeScreenshotCallback() {
+                        @Override
+                        public void onSuccess(ScreenshotResult result) {
+                            Bitmap copy = null;
+                            try {
+                                android.hardware.HardwareBuffer hb = result.getHardwareBuffer();
+                                Bitmap b = Bitmap.wrapHardwareBuffer(hb, result.getColorSpace());
+                                if (b != null) copy = b.copy(Bitmap.Config.ARGB_8888, false);
+                                hb.close();
+                            } catch (Exception e) { }
+                            cb.onShot(copy);
+                        }
+
+                        @Override
+                        public void onFailure(int errorCode) {
+                            cb.onShot(null);
+                        }
+                    });
+        } catch (Exception e) {
+            cb.onShot(null);
+        }
+    }
+
+    /* ---------- lock / unlock ---------- */
+
+    public String lockScreen() {
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                return performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ? "Locked" : "FAIL: could not lock";
+            }
+            return "FAIL: locking needs Android 9+";
+        } catch (Exception e) {
+            return "FAIL: " + e.getMessage();
+        }
+    }
+
+    public String unlockScreen() {
+        try {
+            KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            if (km == null) return "FAIL: keyguard not available";
+            if (!km.isKeyguardLocked()) return "UNLOCKED";
+            if (km.isKeyguardSecure()) return "SECURE";
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            swipeAt(dm.widthPixels * 0.5f, dm.heightPixels * 0.85f,
+                    dm.widthPixels * 0.5f, dm.heightPixels * 0.35f, 250);
+            return "DISMISSED";
+        } catch (Exception e) {
+            return "FAIL: " + e.getMessage();
+        }
+    }
+
+    /* ---------- pinch ---------- */
+
+    public String pinch(float xp, float yp, boolean zoomIn) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float x = dm.widthPixels * xp / 100f, y = dm.heightPixels * yp / 100f;
+        float d1 = zoomIn ? 90 : 280, d2 = zoomIn ? 280 : 90;
+        Path p1 = new Path();
+        p1.moveTo(x - d1, y);
+        p1.lineTo(x - d2, y);
+        Path p2 = new Path();
+        p2.moveTo(x + d1, y);
+        p2.lineTo(x + d2, y);
+        GestureDescription.Builder b = new GestureDescription.Builder();
+        b.addStroke(new GestureDescription.StrokeDescription(p1, 0, 300));
+        b.addStroke(new GestureDescription.StrokeDescription(p2, 0, 300));
+        return dispatchGesture(b.build(), null, null) ? "Pinched" : "FAIL: gesture rejected";
     }
 }

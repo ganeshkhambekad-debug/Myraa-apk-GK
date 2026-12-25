@@ -807,6 +807,11 @@ body.rgbOn #rgbLight{display:block}
 <div class="setRow"><span>RGB light character ke peeche</span><button id="rgbSw" class="setBtn">OFF</button></div>
 <div class="setRow"><span>Size</span><input type="range" id="rgbSize" min="30" max="200" step="5" value="80" style="flex:1" aria-label="RGB light size"><span id="rgbSizeVal">80%</span></div>
 </div></details>
+<details class="setSec" id="secPass"><summary class="setLbl"><span>MOBILE PASSWORD</span><span class="sv" id="svPass">NOT SET</span></summary>
+<div class="secBody">
+<div class="setRow"><input id="phonePass" type="password" placeholder="Phone ka PIN / password" autocomplete="off" aria-label="Phone password"><button id="phonePassSave" class="setBtn">SAVE</button></div>
+<div style="color:#8fb6bf;font-size:12px">Phone unlock karne ke liye ye PIN/password use hoga. Ye sirf is phone me save rehta hai. (Secure lock screen par Android typing allow nahi karta - tab bhi manual unlock karna padega.)</div>
+</div></details>
 <details class="setSec"><summary class="setLbl"><span>SELF CHECK</span><span class="sv">TAP TO RUN</span></summary>
 <div class="secBody">
 <div class="setRow"><button id="selfBtn" class="setBtn alt">RUN SELF CHECK</button></div>
@@ -5674,6 +5679,9 @@ const TOOL_DEFS=[
 {name:"read_brain",description:"Reads your whole Second Brain aloud - the standing notes file that is loaded into your instructions at the start of every session. Use when "+vName()+" asks what is in your brain notes / standing instructions.",parameters:{type:"OBJECT",properties:{}}},
 {name:"add_to_brain",description:"Adds ONE note to your Second Brain - the standing notes file loaded at the start of every session, so it steers every future conversation. Use for plans, dates, standing instructions and anything "+vName()+" says to note down ('brain me note karo', 'ye yaad rakhna'). Facts purely about "+vName()+" himself can also go to remember_fact.",parameters:{type:"OBJECT",properties:{note:{type:"STRING",description:"The note, in one short clear line."}},required:["note"]}},
 {name:"search_brain",description:"Searches your Second Brain notes by a keyword and returns the matching notes. Use when "+vName()+" asks whether something was noted, or before answering about a plan or date that may be in the notes.",parameters:{type:"OBJECT",properties:{query:{type:"STRING",description:"One keyword or short phrase to look for."}},required:["query"]}}
+,{name:"lock_phone",description:"Locks the phone screen (screen off). Works when Full Power is ON.",parameters:{type:"OBJECT",properties:{}}}
+,{name:"install_app",description:"Installs an app from the Play Store by name: opens Play Store, searches the name, opens the first result and taps Install.",parameters:{type:"OBJECT",properties:{app_name:{type:"STRING",description:"App name, e.g. 'Instagram'."}},required:["app_name"]}}
+,{name:"see_camera",description:"Looks through the phone's camera and answers what is visible in front of the camera (photo). Use when "+vName()+" says 'camera se dekho', 'samne kya hai' etc.",parameters:{type:"OBJECT",properties:{question:{type:"STRING",description:"What to look for (optional)."}}}}
 ];
 
 /* Native plumbing: every bridge call is a promise resolved by the
@@ -6377,6 +6385,61 @@ document.addEventListener("DOMContentLoaded",()=>{
  }
 });
 
+async function installAppTool(name){
+ name=String(name||"").trim();
+ if(!name)return{ok:false,message:"App ka naam khali hai."};
+ if(!window.JarvisControl)return{ok:false,message:"Full Power ON karo pehle."};
+ const o=await appOpen("Play Store");
+ if(!o.ok)return{ok:false,message:"Play Store nahi khula: "+(o.message||"")};
+ await sleep(2000);
+ await ctlTapText("Search"); await sleep(700);
+ await actCall(id=>JarvisControl.type(id,name)); await sleep(400);
+ await actCall(id=>JarvisControl.key(id,"enter")); await sleep(2500);
+ let scr=await ctlRead();
+ const qw=name.toLowerCase().split(" ")[0];
+ let target="";
+ for(const l of scr.split("\n").map(x=>x.trim()).filter(Boolean)){
+  const low=l.toLowerCase();
+  if(low.indexOf("[tap]")<0)continue;
+  if(low.indexOf(qw)<0)continue;
+  if(/^(search|back|home|games|apps|books|children)/.test(low))continue;
+  target=l.replace(/\s*\[tap\]\s*$/,"").trim(); break;
+ }
+ if(target)await ctlTapText(target.slice(0,50));
+ else await actCall(id=>JarvisControl.tap(id,"",50,30));
+ await sleep(2500);
+ scr=await ctlRead();
+ if(/install/i.test(scr)){
+  const ins=await actCall(id=>JarvisControl.tap(id,"Install",-1,-1));
+  await sleep(1500);
+  return {ok:true,message:ins.ok?("Play Store me \""+name+"\" par Install dabaya - install ho raha hai."):"Install button nahi mila - Play Store screen check karo."};
+ }
+ return {ok:true,message:"Play Store me \""+name+"\" khul gaya - Install button screen par hai."};
+}
+
+async function seeCameraTool(question){
+ try{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return{ok:false,message:"Camera is not available."};
+  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+  const v=document.createElement("video"); v.srcObject=st; v.muted=true; v.playsInline=true;
+  await v.play(); await sleep(900);
+  const c=document.createElement("canvas");
+  c.width=640; c.height=Math.round(640*(v.videoHeight||480)/Math.max(1,(v.videoWidth||640)));
+  c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+  try{st.getTracks().forEach(t=>t.stop())}catch(e){}
+  try{v.pause(); v.srcObject=null}catch(e){}
+  const data=c.toDataURL("image/jpeg",0.7).split(",")[1];
+  if(!data)return{ok:false,message:"Camera photo nahi li ja saki."};
+  const q=String(question||"").trim()||"What is in front of the camera?";
+  const prompt="You are "+MNAME()+"'s eyes. This is a photo from "+vName()+"'s phone camera right now. Answer his question in plain words: "+q+" Describe only what the photo shows; if unclear say so. Keep it brief.";
+  const resp=await textGenerate({contents:[{role:"user",parts:[{text:prompt},{inlineData:{mimeType:"image/jpeg",data}}]}]});
+  if(!resp.ok)return{ok:false,message:"Photo liya par padha nahi ja saka: "+resp.error};
+  const cand=resp.data.candidates&&resp.data.candidates[0];
+  const txt=((cand&&cand.content&&cand.content.parts)||[]).filter(p=>p.text).map(p=>p.text).join("").trim();
+  return {ok:true,message:txt||"Photo me kuch samajh nahi aaya."};
+ }catch(e){return{ok:false,message:"Camera nahi khula: "+((e&&e.message)||e)}}
+}
+
 async function execTool(name,a){
  a=a||{};let r;
  try{
@@ -6435,8 +6498,20 @@ async function execTool(name,a){
      if(cleaned&&cleaned!==tt){sysLine("[type_text] cleaned query: \""+cleaned+"\"");tt=cleaned}
      r=await actCall(id=>JarvisControl.type(id,tt)); a.text=tt; } if(r.ok&&liveChat.on&&a.text&&window.JarvisControl&&JarvisControl.liveEcho){try{JarvisControl.liveEcho(String(a.text))}catch(e){}} break; /* v2.4: Jarvis's own sent text is registered with the NATIVE watcher, so it is never mistaken for an incoming message */
    case "take_screenshot": r=await actCall(id=>JarvisControl.takeScreenshot(id)); break;
+   case "lock_phone": { if(window.JarvisControl&&JarvisControl.lockScreen){ const lv=String(JarvisControl.lockScreen()); r=/Locked/i.test(lv)?{ok:true,message:"Phone lock kar diya."}:{ok:false,message:"Lock nahi hua: "+lv}; } else r={ok:false,message:"Lock is not available."}; break; }
+   case "install_app": r=await installAppTool(String(a.app_name||"")); break;
+   case "see_camera": r=await seeCameraTool(String(a.question||"")); break;
    case "unlock_phone": { if(!(window.JarvisControl&&JarvisControl.unlockScreen)){r={ok:false,message:"Unlock is not available."};break}
-     const v=JarvisControl.unlockScreen();
+     let v=JarvisControl.unlockScreen();
+     if(v==="SECURE"){
+      const pin=(localStorage.getItem("jarvis_phone_pass")||"").trim();
+      if(pin){
+       for(const ch of pin){ await actCall(id=>JarvisControl.tap(id,ch,-1,-1)); await sleep(160); }
+       await actCall(id=>JarvisControl.key(id,"enter"));
+       await sleep(1200);
+       v=JarvisControl.unlockScreen();
+      }
+     }
      if(v==="UNLOCKED")r={ok:true,message:"The phone was not locked."};
      else if(v==="DISMISSED")r={ok:true,message:"Phone unlocked - it was a swipe lock and it is now open."};
      else if(v==="SECURE")r={ok:false,message:"This phone has a secure lock (PIN, pattern or password). I cannot unlock it - I never type PINs. "+vName()+" has to unlock it himself."};
@@ -8471,6 +8546,22 @@ requestAnimationFrame(frame);
  var e=q("#rgbSw");if(e)e.addEventListener("click",function(){LSs("jarvis_rgb",rgbOn()?"0":"1");refresh();if(window.__toast)__toast("RGB light "+(rgbOn()?"ON":"OFF"))});
  var f=q("#rgbSize");if(f)f.addEventListener("input",function(){LSs("jarvis_rgb_size",String(parseInt(f.value,10)||80));applyRgb()});
  refresh();
+})();
+</script>
+
+<script>
+/* ==== mobile password setting ==== */
+(function(){
+ var q=function(s){return document.querySelector(s)};
+ function g(){try{return localStorage.getItem("jarvis_phone_pass")||""}catch(e){return ""}}
+ function set(){var v=g();var sv=q("#svPass");if(sv)sv.textContent=v?("SET ("+v.length+")"):"NOT SET";var i=q("#phonePass");if(i&&!i.value)i.value=v}
+ var b=q("#phonePassSave");
+ if(b)b.addEventListener("click",function(){
+  var i=q("#phonePass"); var v=(i&&i.value||"").trim();
+  try{localStorage.setItem("jarvis_phone_pass",v)}catch(e){}
+  set(); if(window.__toast)__toast(v?"Mobile password save ho gaya.":"Mobile password hata diya.");
+ });
+ set();
 })();
 </script>
 </body>

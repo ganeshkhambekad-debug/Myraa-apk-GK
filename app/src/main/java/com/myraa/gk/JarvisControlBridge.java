@@ -1,13 +1,27 @@
 package com.myraa.gk;
 
+import android.content.ContentValues;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class JarvisControlBridge {
 
@@ -191,5 +205,153 @@ public class JarvisControlBridge {
     @JavascriptInterface
     public void currentApp(String id) {
         work(id, "app", "", -1, -1, -1, -1);
+    }
+
+    /* ---------- screenshot / vision ---------- */
+
+    private String bmpToJpeg(Bitmap src, int maxW, int q) {
+        try {
+            int w = src.getWidth(), h = src.getHeight();
+            float sc = Math.min(1f, maxW / (float) w);
+            Bitmap b = sc < 1f ? Bitmap.createScaledBitmap(src, Math.round(w * sc), Math.round(h * sc), true) : src;
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.JPEG, q, bo);
+            return Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception e) { return ""; }
+    }
+
+    private Bitmap withGrid(Bitmap src) {
+        Bitmap b = src.copy(Bitmap.Config.ARGB_8888, true);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint();
+        p.setColor(0x8000E5FF);
+        p.setStrokeWidth(Math.max(2, b.getWidth() / 400f));
+        p.setAntiAlias(true);
+        Paint tp = new Paint();
+        tp.setColor(0xFFFFFFFF);
+        tp.setTextSize(b.getWidth() * 0.030f);
+        tp.setAntiAlias(true);
+        for (int i = 1; i < 10; i++) {
+            float x = b.getWidth() * i / 10f, y = b.getHeight() * i / 10f;
+            c.drawLine(x, 0, x, b.getHeight(), p);
+            c.drawLine(0, y, b.getWidth(), y, p);
+            c.drawText(String.valueOf(i * 10), x + 4, tp.getTextSize(), tp);
+            c.drawText(String.valueOf(i * 10), 4, y - 4, tp);
+        }
+        return b;
+    }
+
+    @JavascriptInterface
+    public void seeShot(final String id) {
+        final MyraaAccessibilityService s = MyraaAccessibilityService.get();
+        if (s == null) { reply(id, false, "Full Power (Accessibility) is not ON."); return; }
+        s.takeShot(new MyraaAccessibilityService.ShotCb() {
+            @Override public void onShot(Bitmap b) {
+                if (b == null) { reply(id, false, "Screenshot nahi li ja saki."); return; }
+                String j = bmpToJpeg(b, 900, 62);
+                if (j.length() == 0) { reply(id, false, "Screenshot encode nahi hua."); return; }
+                reply(id, true, j);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void visionShot(final String id) {
+        final MyraaAccessibilityService s = MyraaAccessibilityService.get();
+        if (s == null) { reply(id, false, "Full Power (Accessibility) is not ON."); return; }
+        s.takeShot(new MyraaAccessibilityService.ShotCb() {
+            @Override public void onShot(Bitmap b) {
+                if (b == null) { reply(id, false, "Screenshot nahi li ja saki."); return; }
+                String j = bmpToJpeg(withGrid(b), 900, 62);
+                if (j.length() == 0) { reply(id, false, "Screenshot encode nahi hua."); return; }
+                reply(id, true, j);
+            }
+        });
+    }
+
+    private String savePng(Bitmap b) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, "Myraa_" + System.currentTimeMillis() + ".png");
+                v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Myraa");
+                Uri u = act.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (u == null) return null;
+                OutputStream os = act.getContentResolver().openOutputStream(u);
+                if (os == null) return null;
+                b.compress(Bitmap.CompressFormat.PNG, 100, os);
+                os.close();
+                return "Pictures/Myraa";
+            }
+        } catch (Exception e) { }
+        return null;
+    }
+
+    @JavascriptInterface
+    public void takeScreenshot(final String id) {
+        final MyraaAccessibilityService s = MyraaAccessibilityService.get();
+        if (s == null) { reply(id, false, "Full Power (Accessibility) is not ON."); return; }
+        s.takeShot(new MyraaAccessibilityService.ShotCb() {
+            @Override public void onShot(Bitmap b) {
+                if (b == null) { reply(id, false, "Screenshot nahi li ja saki."); return; }
+                String p = savePng(b);
+                if (p == null) reply(id, false, "Screenshot save nahi hua.");
+                else reply(id, true, "Screenshot saved: " + p);
+            }
+        });
+    }
+
+    /* ---------- lock / unlock ---------- */
+
+    @JavascriptInterface
+    public String lockScreen() {
+        final MyraaAccessibilityService s = MyraaAccessibilityService.get();
+        if (s == null) return "NONE";
+        final String[] out = {"NONE"};
+        final CountDownLatch l = new CountDownLatch(1);
+        ui.post(new Runnable() {
+            @Override public void run() {
+                try { out[0] = s.lockScreen(); } catch (Exception e) { }
+                l.countDown();
+            }
+        });
+        try { l.await(3, TimeUnit.SECONDS); } catch (Exception e) { }
+        return out[0];
+    }
+
+    @JavascriptInterface
+    public String unlockScreen() {
+        final MyraaAccessibilityService s = MyraaAccessibilityService.get();
+        if (s == null) return "NONE";
+        final String[] out = {"NONE"};
+        final CountDownLatch l = new CountDownLatch(1);
+        ui.post(new Runnable() {
+            @Override public void run() {
+                try { out[0] = s.unlockScreen(); } catch (Exception e) { }
+                l.countDown();
+            }
+        });
+        try { l.await(3, TimeUnit.SECONDS); } catch (Exception e) { }
+        return out[0];
+    }
+
+    /* ---------- pinch / point ---------- */
+
+    @JavascriptInterface
+    public void pinch(final String id, final float x, final float y, final boolean zoomIn) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                MyraaAccessibilityService s = MyraaAccessibilityService.get();
+                if (s == null) { reply(id, false, "Full Power (Accessibility) is not ON."); return; }
+                String r = s.pinch(x, y, zoomIn);
+                reply(id, !r.startsWith("FAIL"), r);
+            }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void point(final String id, final String text, final float x, final float y) {
+        reply(id, true, "Pointed at " + Math.round(x) + "," + Math.round(y));
     }
 }

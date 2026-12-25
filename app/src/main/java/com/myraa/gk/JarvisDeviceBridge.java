@@ -193,12 +193,34 @@ public class JarvisDeviceBridge {
         });
     }
 
+    private String lookupNumberByName(String name) {
+        try {
+            android.net.Uri uri = android.net.Uri.withAppendedPath(
+                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
+                    android.net.Uri.encode(name));
+            android.database.Cursor c = act.getContentResolver().query(uri,
+                    new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER},
+                    null, null, null);
+            if (c != null) {
+                try {
+                    if (c.moveToFirst()) return c.getString(0);
+                } finally { c.close(); }
+            }
+        } catch (Exception e) { }
+        return null;
+    }
+
     @JavascriptInterface
-    public void dial(final String id, final String number) {
+    public void dial(final String id, final String numberIn) {
         ui.post(new Runnable() {
             @Override public void run() {
                 try {
-                    Intent i = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number == null ? "" : number)));
+                    String number = numberIn == null ? "" : numberIn;
+                    if (number.length() > 0 && !number.matches(".*\\d.*")) {
+                        String n2 = lookupNumberByName(number);
+                        if (n2 != null && n2.length() > 0) number = n2;
+                    }
+                    Intent i = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)));
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     act.startActivity(i);
                     reply(id, true, "Dialer opened with " + number);
