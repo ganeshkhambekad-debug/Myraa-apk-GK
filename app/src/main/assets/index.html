@@ -814,7 +814,7 @@ body.rgbOn #rgbLight{display:block}
 </div></details>
 <details class="setSec"><summary class="setLbl"><span>SELF CHECK</span><span class="sv">TAP TO RUN</span></summary>
 <div class="secBody">
-<div class="setRow"><button id="selfBtn" class="setBtn alt">RUN SELF CHECK</button></div>
+<div class="setRow"><button id="selfBtn" class="setBtn alt">RUN SELF CHECK</button><button id="permBtn" class="setBtn alt">PERMISSIONS</button></div>
 <div id="selfOut" role="status"></div>
 <div style="color:#8fb6bf;font-size:12px">Wake word: ON - say "wake up jarvis", "hey jarvis", "myraa" or "hey myraa" and Myraa connects by herself (when the session is off). The CONNECT button (above the terminal) also connects - tapping the character does not connect.</div>
 </div></details>
@@ -8562,6 +8562,20 @@ requestAnimationFrame(frame);
   set(); if(window.__toast)__toast(v?"Mobile password save ho gaya.":"Mobile password hata diya.");
  });
  set();
+})();
+</script>
+
+<script>
+/* ==== permissions screen button (APK) ==== */
+(function(){
+ var b=document.getElementById("permBtn");
+ if(!b)return;
+ b.addEventListener("click",function(){
+  try{
+   if(window.JarvisSettings&&JarvisSettings.openPermissions){JarvisSettings.openPermissions();}
+   else if(window.__toast)__toast("Permission screen sirf Myraa APK me hai.");
+  }catch(e){}
+ });
 })();
 </script>
 </body>

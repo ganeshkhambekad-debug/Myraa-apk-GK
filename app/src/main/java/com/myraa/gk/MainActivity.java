@@ -128,7 +128,42 @@ public class MainActivity extends Activity {
         setupCallListener();
         web.loadUrl("file:///android_asset/index.html");
 
-        showPermissionScreen();
+        maybeShowPermissionScreen();
+    }
+
+    /* Permission screen: pehli baar hi (aur sirf tab jab kuch permission baaki ho).
+       Saari permissions ho gayi hain to kabhi nahi aata. */
+    private boolean allPermsGranted() {
+        List<Item> items = permItems();
+        for (Item it : items) {
+            if (!isGranted(it)) return false;
+        }
+        return true;
+    }
+
+    private boolean permShownBefore() {
+        return getSharedPreferences("myraa", MODE_PRIVATE).getBoolean("perm_shown", false);
+    }
+
+    private void markPermShown() {
+        getSharedPreferences("myraa", MODE_PRIVATE).edit().putBoolean("perm_shown", true).apply();
+    }
+
+    private void maybeShowPermissionScreen() {
+        try {
+            if (allPermsGranted()) { markPermShown(); return; }
+            if (permShownBefore()) return;
+            markPermShown();
+            showPermissionScreen();
+        } catch (Exception e) { }
+    }
+
+    public void openPermissionScreenFromJs() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                showPermissionScreen();
+            }
+        });
     }
 
     /* ================= permission setup screen ================= */

@@ -74,6 +74,11 @@ public class JarvisSettingsBridge {
     }
 
     @JavascriptInterface
+    public void openPermissions() {
+        act.openPermissionScreenFromJs();
+    }
+
+    @JavascriptInterface
     public String battery() {
         try {
             android.os.BatteryManager bm = (android.os.BatteryManager)
