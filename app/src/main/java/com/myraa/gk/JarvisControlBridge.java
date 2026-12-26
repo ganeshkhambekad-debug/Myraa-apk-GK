@@ -129,7 +129,8 @@ public class JarvisControlBridge {
 
     @JavascriptInterface
     public boolean serviceBound() {
-        return MyraaAccessibilityService.get() != null;
+        if (MyraaAccessibilityService.get() != null) return true;
+        return accessibilityGranted();
     }
 
     @JavascriptInterface

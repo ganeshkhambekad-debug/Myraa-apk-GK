@@ -253,10 +253,17 @@ public class MyraaAccessibilityService extends AccessibilityService {
         if (k.contains("enter") || k.contains("search") || k.contains("go")) {
             AccessibilityNodeInfo root = getRootInActiveWindow();
             AccessibilityNodeInfo f = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if (f == null) f = findEditable(root, 0);
             if (f != null) {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    try {
+                        if (f.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)) return "Pressed enter";
+                    } catch (Exception e) { }
+                }
+                if (f.isClickable() && f.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Pressed enter";
                 AccessibilityNodeInfo p = f;
                 while (p != null && !p.isClickable()) p = p.getParent();
-                if (p != null && p.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Pressed enter";
+                if (p != null && p != f && p.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Pressed enter";
             }
             return "FAIL: could not press enter";
         }

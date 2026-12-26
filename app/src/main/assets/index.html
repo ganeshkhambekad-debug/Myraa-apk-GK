@@ -8865,5 +8865,15 @@ window.__pickCharacter=function(x){
  });
 })();
 </script>
+
+<script>
+/* keep Full Power / screen-reading status fresh while settings panel is open */
+setInterval(function(){
+ try{
+  var p=document.getElementById("setPanel");
+  if(p && p.style.display!=="none" && typeof refreshFp==="function") refreshFp();
+ }catch(e){}
+}, 1500);
+</script>
 </body>
 </html>
