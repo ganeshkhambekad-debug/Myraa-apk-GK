@@ -94,7 +94,7 @@ public class JarvisOrbBridge {
         ui.post(new Runnable() {
             @Override public void run() {
                 try {
-                    if (orb != null) orb.setAlpha(speaking ? 1f : 0.8f);
+                    if (orb instanceof OrbView) ((OrbView) orb).setSpeaking(speaking);
                 } catch (Exception e) { }
             }
         });
@@ -113,12 +113,9 @@ public class JarvisOrbBridge {
     private void paint() {
         try {
             if (orb == null) return;
-            int c = Color.parseColor(colorHex);
-            GradientDrawable g = new GradientDrawable();
-            g.setShape(GradientDrawable.OVAL);
-            g.setColor(Color.argb(220, Color.red(c), Color.green(c), Color.blue(c)));
-            g.setStroke(3, Color.argb(255, 255, 255, 255));
-            orb.setBackground(g);
+            if (orb instanceof OrbView) {
+                ((OrbView) orb).setSpeaking(false);
+            }
         } catch (Exception e) { }
     }
 
@@ -128,8 +125,8 @@ public class JarvisOrbBridge {
         try {
             wm = (WindowManager) act.getSystemService(Context.WINDOW_SERVICE);
             if (wm == null) return;
-            orb = new View(act);
-            int size = Math.round(56 * act.getResources().getDisplayMetrics().density);
+            orb = new OrbView(act);
+            int size = Math.round(72 * act.getResources().getDisplayMetrics().density);
             lp = new WindowManager.LayoutParams(
                     size, size,
                     Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
