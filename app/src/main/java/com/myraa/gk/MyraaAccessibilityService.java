@@ -257,7 +257,7 @@ public class MyraaAccessibilityService extends AccessibilityService {
             if (f != null) {
                 if (Build.VERSION.SDK_INT >= 30) {
                     try {
-                        if (f.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)) return "Pressed enter";
+                        if (f.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())) return "Pressed enter";
                     } catch (Exception e) { }
                 }
                 if (f.isClickable() && f.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Pressed enter";
