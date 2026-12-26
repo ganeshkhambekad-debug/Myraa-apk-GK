@@ -58,6 +58,8 @@ public class JarvisAppsBridge {
             @Override public void run() {
                 try {
                     String q = name == null ? "" : name.trim().toLowerCase();
+                    if (q.endsWith(" app")) q = q.substring(0, q.length() - 4).trim();
+                    if (q.endsWith(" kholo")) q = q.substring(0, q.length() - 6).trim();
                     Intent main = new Intent(Intent.ACTION_MAIN);
                     main.addCategory(Intent.CATEGORY_LAUNCHER);
                     List<ResolveInfo> list = act.getPackageManager().queryIntentActivities(main, 0);
@@ -65,8 +67,9 @@ public class JarvisAppsBridge {
                     for (ResolveInfo ri : list) {
                         CharSequence lab = ri.loadLabel(act.getPackageManager());
                         String l = lab == null ? "" : lab.toString().toLowerCase();
-                        if (l.equals(q)) { bestPkg = ri.activityInfo.packageName; bestLabel = lab.toString(); break; }
-                        if (bestPkg == null && (l.contains(q) || q.contains(l)) && q.length() > 1) {
+                        String pkg = ri.activityInfo.packageName == null ? "" : ri.activityInfo.packageName.toLowerCase();
+                        if (l.equals(q) || pkg.equals(q)) { bestPkg = ri.activityInfo.packageName; bestLabel = lab.toString(); break; }
+                        if (bestPkg == null && q.length() > 1 && (l.contains(q) || q.contains(l) || pkg.contains(q))) {
                             bestPkg = ri.activityInfo.packageName; bestLabel = lab.toString();
                         }
                     }
