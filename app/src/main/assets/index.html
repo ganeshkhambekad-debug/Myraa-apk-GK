@@ -670,13 +670,6 @@ body.duo .chrBox #chr{height:auto!important;width:112%!important;translate:-50% 
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);max-width:88vw;background:rgba(4,18,28,.95);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);color:#dff6fb;font-family:'Share Tech Mono',monospace;font-size:12px;line-height:1.45;padding:8px 12px;border-radius:10px;z-index:80;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
 #toast.on{opacity:1}
 
-/* ==== RGB light behind the character ==== */
-#rgbLight{position:absolute;left:50%;top:50%;width:var(--rgbSize,80%);aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none;z-index:0;display:none;
- background:conic-gradient(from 0deg,#ff0040,#ff8a00,#ffee00,#00ff66,#00d9ff,#4d5bff,#c400ff,#ff0040);
- filter:blur(46px) saturate(1.4);opacity:.5;mix-blend-mode:screen;animation:rgbSpin 6s linear infinite}
-body.rgbOn #rgbLight{display:block}
-@keyframes rgbSpin{to{transform:rotate(360deg)}}
-
 /* ==== settings tiles: har setting alag tile (2 column grid) ==== */
 #setPanel .setBody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start;align-content:start}
 #setPanel .setSec{min-width:0;border:1px solid color-mix(in srgb,var(--c) 28%,transparent);border-radius:12px;background:rgba(6,20,30,.78);padding:2px 12px;overflow:hidden}
@@ -706,7 +699,6 @@ body.rgbOn #rgbLight{display:block}
 </header>
 <section class="hello"><h1><span id="g1">Standing by</span><span id="g2" class="ac"></span></h1><p id="sub">Awaiting authorisation.</p></section>
 <section class="rx" id="rx" aria-label="Character">
-<div id="rgbLight" aria-hidden="true"></div>
 <svg viewBox="0 0 400 400" aria-hidden="true">
 <circle class="ln" cx="200" cy="200" r="198" stroke-width="1" opacity=".3"/>
 <g class="rv2"><circle class="ln" cx="200" cy="200" r="188" pathLength="360" stroke-dasharray="1 3" stroke-width="9" opacity=".55"/></g>
@@ -823,11 +815,6 @@ body.rgbOn #rgbLight{display:block}
 <div class="secBody">
 <div class="setRow"><span>App background me jane par bhi mic on rakho</span><button id="bgMicSw" class="setBtn">ON</button></div>
 <div style="color:#8fb6bf;font-size:12px">ON hone par app minimize karne par bhi mic chalu rehta hai (wake word aur session sunte rehte hain) aur screen wake lock liya jata hai.</div>
-</div></details>
-<details class="setSec" id="secRgb"><summary class="setLbl"><i class="dot" id="dotRgb" data-s="off"></i><span>RGB LIGHT</span><span class="sv" id="svRgb">OFF</span></summary>
-<div class="secBody">
-<div class="setRow"><span>RGB light character ke peeche</span><button id="rgbSw" class="setBtn">OFF</button></div>
-<div class="setRow"><span>Size</span><input type="range" id="rgbSize" min="30" max="200" step="5" value="80" style="flex:1" aria-label="RGB light size"><span id="rgbSizeVal">80%</span></div>
 </div></details>
 <details class="setSec" id="secPass"><summary class="setLbl"><span>MOBILE PASSWORD</span><span class="sv" id="svPass">NOT SET</span></summary>
 <div class="secBody">
@@ -8657,19 +8644,6 @@ requestAnimationFrame(frame);
   } else { wlDrop(); }
  });
 
- /* ---- rgb light ---- */
- var rgbOn=function(){return LSg("jarvis_rgb","0")==="1"};
- var rgbSize=function(){var n=parseInt(LSg("jarvis_rgb_size","80"),10);if(isNaN(n))n=80;return Math.max(30,Math.min(200,n))};
- function applyRgb(){
-  document.body.classList.toggle("rgbOn",rgbOn());
-  var el=q("#rgbLight");if(el)el.style.setProperty("--rgbSize",rgbSize()+"%");
-  var sw=q("#rgbSw");if(sw)sw.textContent=rgbOn()?"ON":"OFF";
-  var sv=q("#svRgb");if(sv)sv.textContent=rgbOn()?"ON":"OFF";
-  var dot=q("#dotRgb");if(dot)dot.dataset.s=rgbOn()?"ok":"off";
-  var r=q("#rgbSize");if(r)r.value=rgbSize();
-  var v=q("#rgbSizeVal");if(v)v.textContent=rgbSize()+"%";
- }
-
  /* ---- wire the controls ---- */
  function refresh(){
   var sw=q("#wakeSw");if(sw)sw.textContent=window.__wakeOn()?"ON":"OFF";
@@ -8679,13 +8653,10 @@ requestAnimationFrame(frame);
   var b=q("#bgMicSw");if(b)b.textContent=bgOn()?"ON":"OFF";
   var bs=q("#svBgMic");if(bs)bs.textContent=bgOn()?"ON":"OFF";
   var bd=q("#dotBgMic");if(bd)bd.dataset.s=bgOn()?"ok":"off";
-  applyRgb();
  }
  var a=q("#wakeSw");if(a)a.addEventListener("click",function(){LSs("jarvis_wake",window.__wakeOn()?"0":"1");refresh();if(window.__toast)__toast("Wake word "+(window.__wakeOn()?"ON":"OFF"))});
  var b=q("#wakeSave");if(b)b.addEventListener("click",function(){var v=q("#wakeWords");LSs("jarvis_wake_words",v?v.value:"");refresh();if(window.__toast)__toast("Wake words saved.")});
  var c=q("#bgMicSw");if(c)c.addEventListener("click",function(){LSs("jarvis_bgmic",bgOn()?"0":"1");refresh();if(window.__toast)__toast("Background mic "+(bgOn()?"ON":"OFF"))});
- var e=q("#rgbSw");if(e)e.addEventListener("click",function(){LSs("jarvis_rgb",rgbOn()?"0":"1");refresh();if(window.__toast)__toast("RGB light "+(rgbOn()?"ON":"OFF"))});
- var f=q("#rgbSize");if(f)f.addEventListener("input",function(){LSs("jarvis_rgb_size",String(parseInt(f.value,10)||80));applyRgb()});
  refresh();
 })();
 </script>
