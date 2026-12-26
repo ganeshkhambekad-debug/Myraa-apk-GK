@@ -8799,5 +8799,103 @@ window.__pickCharacter=function(x){
  status(); draw();
 })();
 </script>
+
+<style>
+/* ==== invisible CREATE button (top-left) + App/Web Builder panel ==== */
+#createBtn{position:fixed;left:0;top:0;width:64px;height:64px;z-index:90;opacity:0;background:transparent;border:0;padding:0;cursor:pointer}
+#crPanel{position:fixed;inset:0;z-index:9500;display:none;background:rgba(2,8,14,.96);font-family:'Share Tech Mono',monospace;color:#dff6fb;overflow:auto;padding:14px}
+#crPanel.on{display:block}
+.crCard{max-width:520px;margin:0 auto;border:1px solid rgba(61,224,245,.4);border-radius:14px;background:#04121c;padding:14px}
+.crHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;letter-spacing:.16em;font-size:13px;color:#3de0f5}
+.crHead button{background:transparent;border:1px solid rgba(61,224,245,.5);color:#dff6fb;border-radius:8px;padding:8px 12px;font:inherit;font-size:11px}
+#crHome{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.crTile{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:16px 12px;border-radius:12px;border:1px solid rgba(61,224,245,.4);background:rgba(6,20,30,.9);color:#dff6fb;font:inherit;cursor:pointer}
+.crTile b{font-size:13px;letter-spacing:.12em;color:#3de0f5}
+.crTile span{font-size:11px;color:#8fb6bf}
+#crLog{max-height:38vh;overflow:auto;font-size:12px;line-height:1.5;margin-bottom:8px;white-space:pre-wrap}
+#crLog .u{color:#9cc8ff}
+#crLog .a{color:#bfe3ea}
+.crIn{display:flex;gap:8px}
+#crInput{flex:1;min-height:52px;background:#02090f;color:#dff6fb;border:1px solid rgba(61,224,245,.4);border-radius:10px;padding:8px;font:inherit;font-size:13px}
+#crGo{padding:0 14px;border-radius:10px;border:0;background:#3de0f5;color:#03202b;font-weight:700;letter-spacing:1.5px;font:inherit;font-size:12px}
+#crPrevWrap{margin-top:10px}
+#crPrev{width:100%;height:46vh;border:1px solid rgba(61,224,245,.35);border-radius:10px;background:#fff}
+.crRow{display:flex;gap:8px;margin-top:8px}
+.crRow a,.crRow button{flex:1;text-align:center;padding:10px;border-radius:10px;border:1px solid rgba(61,224,245,.5);background:transparent;color:#3de0f5;text-decoration:none;font:inherit;font-size:12px}
+</style>
+<button id="createBtn" aria-label="Create" title="Create"></button>
+<div id="crPanel" role="dialog" aria-modal="true" aria-label="Create">
+ <div class="crCard">
+  <div class="crHead"><b>CREATE</b><button id="crClose">CLOSE</button></div>
+  <div id="crHome">
+   <button class="crTile" data-cr="app"><b>APP BUILDER</b><span>Chat karke app banao</span></button>
+   <button class="crTile" data-cr="web"><b>WEB BUILDER</b><span>Chat karke website banao</span></button>
+  </div>
+  <div id="crChat" style="display:none">
+   <div id="crLog"></div>
+   <div class="crIn"><textarea id="crInput" rows="2" placeholder="Kya banana hai... e.g. ek to-do app"></textarea><button id="crGo">BANAO</button></div>
+   <div id="crPrevWrap" style="display:none">
+    <iframe id="crPrev" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+    <div class="crRow"><a id="crDl" download="myraa-app.html">DOWNLOAD HTML</a><button id="crNew">NAYA</button></div>
+   </div>
+  </div>
+ </div>
+</div>
+<script>
+/* ==== APP BUILDER / WEB BUILDER (create button top-left, invisible) ==== */
+(function(){
+ var q=function(s){return document.querySelector(s)};
+ var mode="app", lastHtml="", busy=false;
+ function log(who,txt){var el=q("#crLog");if(!el)return;var d=document.createElement("div");d.className=who;d.textContent=(who==="u"?"> ":"")+txt;el.appendChild(d);el.scrollTop=el.scrollHeight}
+ function showHome(){q("#crHome").style.display="grid";q("#crChat").style.display="none"}
+ function open(){q("#crPanel").classList.add("on");showHome();}
+ function close(){q("#crPanel").classList.remove("on")}
+ q("#createBtn").addEventListener("click",open);
+ q("#crClose").addEventListener("click",close);
+ document.querySelectorAll(".crTile").forEach(function(t){t.addEventListener("click",function(){
+   mode=t.getAttribute("data-cr");lastHtml="";
+   q("#crHome").style.display="none";q("#crChat").style.display="block";
+   q("#crLog").innerHTML="";q("#crPrevWrap").style.display="none";
+   log("a",(mode==="app"?"APP BUILDER":"WEB BUILDER")+" - kya banana hai bolo, main bana dunga.");
+ });});
+ q("#crNew").addEventListener("click",function(){lastHtml="";q("#crLog").innerHTML="";q("#crPrevWrap").style.display="none";q("#crInput").value="";});
+ function stripFences(s){
+  s=String(s||"");
+  var m=s.match(/```(?:html)?\s*([\s\S]*?)```/i); if(m)s=m[1];
+  var i=s.indexOf("<!DOCTYPE"); if(i<0)i=s.indexOf("<!doctype"); if(i<0)i=s.indexOf("<html");
+  if(i>0)s=s.slice(i);
+  return s.trim();
+ }
+ q("#crGo").addEventListener("click",async function(){
+  if(busy)return;
+  var inp=q("#crInput"); var text=String(inp.value||"").trim();
+  if(!text)return;
+  if(typeof getKey==="function"&&!getKey()){log("a","Pehle Settings me Gemini API key daalo.");return}
+  log("u",text); inp.value=""; busy=true;
+  log("a","Bana raha hoon...");
+  try{
+   var sysTxt = mode==="app"
+    ? "You are an expert app developer. Build the app the user describes as ONE self-contained HTML file (HTML + CSS + JS inside one file, no external libraries, mobile friendly). Reply with ONLY the complete HTML code starting with <!DOCTYPE html>. No explanations, no markdown."
+    : "You are an expert web developer. Build the website the user describes as ONE self-contained HTML file (HTML + CSS + JS inside one file, no external libraries, mobile responsive, modern design). Reply with ONLY the complete HTML code starting with <!DOCTYPE html>. No explanations, no markdown.";
+   var userTxt=text;
+   if(lastHtml) userTxt="Existing code:\n"+lastHtml.slice(0,12000)+"\n\nChange request: "+text;
+   var resp=await textGenerate({contents:[{role:"user",parts:[{text:sysTxt+"\n\n"+userTxt}]}]});
+   if(!resp.ok){log("a","Error: "+(resp.error||"kuch galat hua"));busy=false;return}
+   var cand=resp.data.candidates&&resp.data.candidates[0];
+   var out=((cand&&cand.content&&cand.content.parts)||[]).filter(function(p){return p.text}).map(function(p){return p.text}).join("").trim();
+   var html=stripFences(out);
+   if(!html||html.length<50){log("a","Code nahi bana - phir se try karo.");busy=false;return}
+   lastHtml=html;
+   q("#crPrevWrap").style.display="block";
+   q("#crPrev").srcdoc=html;
+   var dl=q("#crDl");
+   dl.href="data:text/html;charset=utf-8,"+encodeURIComponent(html);
+   dl.setAttribute("download",(mode==="app"?"myraa-app.html":"myraa-site.html"));
+   log("a","Ban gaya! Preview dekh lo, DOWNLOAD se file lo. Change chahiye to bol do.");
+  }catch(e){log("a","Error: "+((e&&e.message)||e))}
+  busy=false;
+ });
+})();
+</script>
 </body>
 </html>
