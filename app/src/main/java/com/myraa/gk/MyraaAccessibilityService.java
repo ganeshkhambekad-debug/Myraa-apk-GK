@@ -344,4 +344,27 @@ public class MyraaAccessibilityService extends AccessibilityService {
         b.addStroke(new GestureDescription.StrokeDescription(p2, 0, 300));
         return dispatchGesture(b.build(), null, null) ? "Pinched" : "FAIL: gesture rejected";
     }
+
+    public String holdAt(float xp, float yp, long ms) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float x = dm.widthPixels * xp / 100f, y = dm.heightPixels * yp / 100f;
+        Path p = new Path();
+        p.moveTo(x, y);
+        long dur = Math.max(200, Math.min(ms, 15000));
+        GestureDescription.Builder b = new GestureDescription.Builder();
+        b.addStroke(new GestureDescription.StrokeDescription(p, 0, dur));
+        return dispatchGesture(b.build(), null, null) ? ("Held for " + dur + "ms") : "FAIL: gesture rejected";
+    }
+
+    public String holdText(String text, long ms) {
+        AccessibilityNodeInfo node = findText(text);
+        if (node == null) return "FAIL: \"" + text + "\" not found on screen";
+        Rect r = new Rect();
+        node.getBoundsInScreen(r);
+        if (r.width() <= 0) return "FAIL: no bounds for \"" + text + "\"";
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float xp = r.centerX() * 100f / dm.widthPixels;
+        float yp = r.centerY() * 100f / dm.heightPixels;
+        return holdAt(xp, yp, ms);
+    }
 }

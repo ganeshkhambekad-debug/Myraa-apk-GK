@@ -247,4 +247,33 @@ public class JarvisDeviceBridge {
             }
         });
     }
+
+    @JavascriptInterface
+    public void whatsapp(final String id, final String to, final String text) {
+        ui.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    String number = to == null ? "" : to.trim();
+                    if (number.length() > 0 && !number.matches(".*\\d.*")) {
+                        String n2 = lookupNumberByName(number);
+                        if (n2 != null && n2.length() > 0) number = n2;
+                    }
+                    String digits = number.replaceAll("[^0-9]", "");
+                    if (digits.startsWith("0")) digits = digits.substring(1);
+                    if (digits.length() == 10) digits = "91" + digits;
+                    if (digits.length() == 0) {
+                        reply(id, false, "Contact \"" + to + "\" ka number nahi mila.");
+                        return;
+                    }
+                    String url = "https://wa.me/" + digits + (text != null && text.length() > 0 ? ("?text=" + Uri.encode(text)) : "");
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i);
+                    reply(id, true, "WhatsApp chat khul gaya (" + digits + ") - message likha hua hai.");
+                } catch (Exception e) {
+                    reply(id, false, "WhatsApp nahi khula: " + e.getMessage());
+                }
+            }
+        });
+    }
 }

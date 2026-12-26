@@ -354,4 +354,17 @@ public class JarvisControlBridge {
     public void point(final String id, final String text, final float x, final float y) {
         reply(id, true, "Pointed at " + Math.round(x) + "," + Math.round(y));
     }
+
+    @JavascriptInterface
+    public void hold(final String id, final String text, final long ms) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                MyraaAccessibilityService s = MyraaAccessibilityService.get();
+                if (s == null) { reply(id, false, "Full Power (Accessibility) is not ON."); return; }
+                String r = s.holdText(text, ms);
+                try { Thread.sleep(Math.min(ms, 15000) + 200); } catch (Exception e) { }
+                reply(id, !r.startsWith("FAIL"), r);
+            }
+        }).start();
+    }
 }
